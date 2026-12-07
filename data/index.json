@@ -1,6 +1,59 @@
 {
-  "updated": "2026-11-30T20:08:22+00:00",
+  "updated": "2026-12-07T05:24:31+00:00",
   "runs": [
+    {
+      "date": "2026-12-07",
+      "title": "Throughline — This Week in AI · 2026-12-07",
+      "published": true,
+      "held_reason": null,
+      "topics": [
+        {
+          "name": "Anthropic pauses its next model training for safety",
+          "status": "developing"
+        },
+        {
+          "name": "Amazon enters the open-weight race",
+          "status": "new"
+        },
+        {
+          "name": "Multi-agent AI systems collapse toward the same ideas",
+          "status": "new"
+        },
+        {
+          "name": "The UK's FCA tells financial firms: you own what your agent does",
+          "status": "developing"
+        },
+        {
+          "name": "Controlled forgetting makes AI more creative — with limits",
+          "status": "new"
+        }
+      ],
+      "scores": {
+        "report_produced": 1.0,
+        "topic_count": 5.0,
+        "source_count": 14.0,
+        "search_available": 1.0,
+        "source_archive_ok": 1.0,
+        "search_failures": 0.0,
+        "subagent_failures": 0.0,
+        "topics_kept": 5.0,
+        "verification_flags": 0.0,
+        "final_pass_revisions": 2.0,
+        "claims_corroborated": 0.963,
+        "delivery_ok": 1.0,
+        "source_quality": 0.6,
+        "press_release_path": 1.0,
+        "source_recency": 0.643,
+        "groundedness": 1.0,
+        "citation_integrity": 1.0,
+        "voice": 1.0,
+        "dedup": 1.0
+      },
+      "trace_id": "01a24edf-8640-71a1-be4b-58ba106f488b",
+      "cost_usd": null,
+      "cost_by_stage": null,
+      "duration_minutes": null
+    },
     {
       "date": "2026-11-30",
       "title": "Throughline — This Week in AI · 2026-11-30",
