@@ -1,0 +1,54 @@
+{
+  "date": "2026-12-07",
+  "title": "Throughline — This Week in AI · 2026-12-07",
+  "published": true,
+  "held_reason": null,
+  "topics": [
+    {
+      "name": "Anthropic pauses its next model training for safety",
+      "status": "developing"
+    },
+    {
+      "name": "Amazon enters the open-weight race",
+      "status": "new"
+    },
+    {
+      "name": "Multi-agent AI systems collapse toward the same ideas",
+      "status": "new"
+    },
+    {
+      "name": "The UK's FCA tells financial firms: you own what your agent does",
+      "status": "developing"
+    },
+    {
+      "name": "Controlled forgetting makes AI more creative — with limits",
+      "status": "new"
+    }
+  ],
+  "scores": {
+    "report_produced": 1.0,
+    "topic_count": 5.0,
+    "source_count": 14.0,
+    "search_available": 1.0,
+    "source_archive_ok": 1.0,
+    "search_failures": 0.0,
+    "subagent_failures": 0.0,
+    "topics_kept": 5.0,
+    "verification_flags": 0.0,
+    "final_pass_revisions": 2.0,
+    "claims_corroborated": 0.963,
+    "delivery_ok": 1.0,
+    "source_quality": 0.6,
+    "press_release_path": 1.0,
+    "source_recency": 0.643,
+    "groundedness": 1.0,
+    "citation_integrity": 1.0,
+    "voice": 1.0,
+    "dedup": 1.0
+  },
+  "trace_id": "01a24edf-8640-71a1-be4b-58ba106f488b",
+  "cost_usd": null,
+  "cost_by_stage": null,
+  "duration_minutes": null,
+  "report": "# Throughline — This Week in AI · 2026-12-07\n\nSince last week, two developing threads shaped this week's news: Anthropic took its first major post-IPO action on safety, and the open-weight model race intensified as a US hyperscaler entered the arena. Alongside those, a Nature Machine Intelligence paper landed a finding that matters for anyone building multi-agent systems, the UK's financial regulator delivered its clearest AI-agent accountability ruling yet, and a Science study offered a counterintuitive route to making AI more creative.\n\n---\n\n## Anthropic pauses its next model training for safety (developing)\n\nWhat changed since last week: eleven days after Anthropic's November 19 IPO, CEO Dario Amodei announced on November 30 that the company is delaying the start of pretraining its next-generation model by six weeks — pushing it from November to January 2027 — to improve model-weight security and alignment quality [1][2]. In a detailed essay, Amodei went further than the delay itself: he called for mandatory risk assessments for frontier models, independent testing by government agencies or third parties, embedded external evaluators with employee-level lab access, and a 60–90-day waiting period to prevent recursive self-improvement [3][4]. Anthropic is also implementing a 14-day internal pause before using any newly trained frontier model for research aimed at improving the next generation — a direct attempt to slow the recursive loop [1][2]. This is the first time a major lab has voluntarily interrupted its own training schedule in the wake of an IPO rather than under regulatory pressure — the policy asks in Amodei's essay will now land on a newly elected Congress with a live legislative window.\n\n---\n\n## Amazon enters the open-weight race (new)\n\nAmazon released Ergo, a 1.1-trillion-parameter mixture-of-experts open-weight coding model, at AWS re:Invent on December 1 [5]. CNBC reported the launch is explicitly positioned as a US-made alternative as the Commerce Department weighs adding Chinese AI labs to its entity list and considers disclosure requirements for Chinese-origin open-weight models [5]. The same week, Alibaba released Qwen4 35B A3B on December 4 — a 35-billion-parameter MoE model with multimodal capabilities and a 1-million-token context window runnable on consumer hardware [6] — and Google unveiled Gemini 4 Live on December 2, a real-time voice model targeting 70+ languages [7]. The pattern is now clear: every major cloud provider has an open-weight model in the race, the competitive frontier is squarely in coding and multimodal, and US export-control policy is actively shaping which releases come with what access.\n\n---\n\n## Multi-agent AI systems collapse toward the same ideas (new)\n\nA Nature Machine Intelligence paper published December 1, by Kong, Lai, Piao, and Evans (University of Chicago, University of Toronto, and Tsinghua University), documents what the authors call \"semantic collapse\": when multiple LLMs interact in closed-loop settings — generating output that feeds back into their own inputs — their semantic representations converge systematically despite surface-level lexical variation, with no retraining or weight updates [8]. The effect appeared consistently across 200 to 1,000 rounds of conversation [8]. The researchers tested 13 interventions — covering decoding parameters, prompt design, agent composition, activation engineering, and reinforcement learning — and none reliably restored diversity [8]. Mechanistic analysis points to intrinsic properties of autoregressive generation itself, not just alignment or conformity biases trained into the models [8]. For teams building multi-agent pipelines for brainstorming, hypothesis generation, or open-ended reasoning, this is a structural warning: without external input injected into the loop, the system will converge on a narrowing range of ideas regardless of how many agents are running.\n\n---\n\n## The UK's FCA tells financial firms: you own what your agent does (developing)\n\nWhat changed since last week: the UK Financial Conduct Authority completed a three-step regulatory escalation. Building on a joint statement issued October 30 by four UK regulators — FCA, ICO, CMA, and Ofcom — confirming that existing legal frameworks apply to AI agents [9], and a November 16 joint letter to ministers urging firms to engage regulators before launch [10], the FCA published \"Our approach to Agentic AI\" on November 24 and supplementary good-practice guidance on November 30. Those two publications make explicit that the Consumer Duty and Senior Managers Regime apply fully to AI agents regardless of whether the agent is built in-house or by a third party [11][12]. The guidance specifies that good practice includes clear agent mandates, explicit consumer consent, transaction limits, and real-time understanding of agent autonomy; and it warns technology providers and social media platforms that labelling themselves a tech company does not remove them from the FCA's regulatory perimeter if their agent moves money, arranges credit, or gives advice [11][13]. Any financial-services team deploying or building an agent that touches consumer money now has binding FCA expectations to design to — not guidelines, not principles, binding expectations under existing law.\n\n---\n\n## Controlled forgetting makes AI more creative — with limits (new)\n\nResearchers at Lila Sciences published findings — covered by Science/AAAS — showing that deliberately inducing catastrophic forgetting in 7-billion-parameter models increased creative output in targeted domains [14]. The technique floods models with training data about everything *except* a chosen subject — dental hygiene, vaccines, backpropagation — gradually erasing that knowledge while preserving overall capability; the knowledge-deprived models then generated significantly more original ideas in that domain [14]. The limits matter: when the team applied the same approach to the more complex domain of neuroevolution, smaller models showed no creative gain, suggesting the technique requires more capable base models for harder tasks [14]. Independent researchers offered caution — Dan Weld (Allen Institute for AI) noted that the novelty assessments relied on AI judges, and that prior AI-generated ideas have been technically novel but practically unworkable [14].\n\n---\n\n## Sources\n\n1. CNN Business — Anthropic is pausing the release of advanced AI models to improve safety — 2026-11-30 — https://www.cnn.com/2026/11/30/tech/anthropic-pause-ai-models-safety-concerns\n2. TechCrunch — Anthropic delays its next AI model as Amodei calls for laws to slow the frontier — 2026-11-30 — https://techcrunch.com/2026/11/30/anthropic-delays-its-next-ai-model-as-amodei-calls-for-laws-to-slow-the-frontier\n3. VentureBeat — Anthropic CEO says next major AI model will be delayed for 6 weeks to improve safety — 2026-11-30 — https://venturebeat.com/security/anthropic-ceo-says-next-major-ai-model-will-be-delayed-for-6-weeks-to-improve-safety-what-does-it-mean-for-customers\n4. Reuters — Anthropic CEO Amodei outlines plan to put 'speed limit' on AI improving itself — 2026-11-30 — https://www.reuters.com/business/anthropic-adopt-waiting-period-before-using-frontier-ai-improve-future-ai-models-2026-11-30\n5. CNBC — Amazon releases open-weight AI model as potential China crackdown looms — 2026-12-01 — https://www.cnbc.com/2026/12/01/aws-ergo-open-weight-ai-model.html\n6. MLQ.ai — Alibaba releases open Qwen4-35B-A3B model that can run on a 24 GB Mac — 2026-12-04 — https://mlq.ai/news/alibaba-releases-open-qwen4-35b-a3b-model-that-can-run-on-a-24-gb-mac\n7. VentureBeat — Google unveils Gemini 4 Live and Live Translate — 2026-12-02 — https://venturebeat.com/technology/google-unveils-gemini-4-live-and-live-translate-undercutting-elevenlabs-and-flagship-openai-voice-models-by-3x\n8. Nature Machine Intelligence — Multi-large language model systems exhibit robust semantic collapse — 2026-12-01 — https://www.nature.com/articles/s42256-026-01345-2\n9. FCA — DRCF: Protecting people and businesses in an agentic economy — 2026-10-30 — https://www.fca.org.uk/news/statements/protecting-people-and-businesses-agentic-economy\n10. FCA — DRCF: Joint letter on personal AI agents — 2026-11-16 — https://www.fca.org.uk/news/statements/drcf-joint-letter-personal-ai-agents\n11. FCA — Our approach to Agentic AI — 2026-11-24 — https://www.fca.org.uk/firms/innovation/ai-approach/agentic-ai\n12. FCA — Personal AI agents: good practice and areas for improvement — 2026-11-30 — https://www.fca.org.uk/publication/guidance/personal-ai-agents-good-practice-areas-improvement\n13. Lexology — What the FCA and ICO's agentic AI guidance means for your firm — 2026-12 — https://www.lexology.com/library/detail.aspx?g=2c788a61-e3e9-4582-9ac6-21cd6c0e76d0\n14. Science/AAAS — A little ignorance can make AI more creative — 2026-12 — https://www.science.org/content/article/little-ignorance-can-make-ai-more-creative\n"
+}
