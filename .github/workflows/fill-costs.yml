@@ -9,7 +9,8 @@ name: Fill cost and run time
 # by the next Monday run, as before.
 #
 # Needs the LANGSMITH_API_KEY repository secret (read access to the
-# throughline-prod tracing project). Writes with this job's own GITHUB_TOKEN.
+# throughline-prod-production tracing project in the Stable Demo workspace).
+# Writes with this job's own GITHUB_TOKEN.
 
 on:
   schedule:
@@ -45,5 +46,5 @@ jobs:
           SITE_GITHUB_TOKEN: ${{ github.token }}
           SITE_REPO: ${{ github.repository }}
           LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_API_KEY }}
-          LANGSMITH_PROJECT: throughline-prod
+          LANGSMITH_PROJECT: throughline-prod-production
         run: uv run python -m throughline.publish
