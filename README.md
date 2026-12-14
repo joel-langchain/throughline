@@ -499,13 +499,15 @@ _Done:_
 - [x] Public [dashboard](https://joel-langchain.github.io/throughline/). Each run
   publishes its report, scores, and cost to a read-only page. A week whose alert
   fired is recorded with the reason and no report
+- [x] Lede + ranked headlines beside the full report — the dashboard shows each
+  week's lede with a numbered "In this report" list that jumps to each section,
+  so `report.md` itself does not repeat it
 - [x] Cost controls — a model call budget per subagent task, which ends the tool
   loops that drove the expensive runs, and an alert when a run costs more than
   $15
 
 _Next:_
 
-- [ ] Same TL;DR + ranked headlines at the top of `report.md` itself, not just Slack
 - [ ] More output formats (social teaser, email digest)
 - [ ] LinkedIn posting via MCP (draft → review → post)
 - [ ] Dashboard on a custom domain, so its address stays the same if the repo moves
