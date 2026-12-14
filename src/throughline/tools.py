@@ -31,7 +31,7 @@ from tavily.errors import ForbiddenError, InvalidAPIKeyError, MissingAPIKeyError
 
 from throughline import site_ratings
 from throughline.config import (
-    PRESS_RELEASE_DOMAINS as _PRESS_RELEASE_DOMAINS,
+    DROPPED_DOMAINS as _DROPPED_DOMAINS,
 )
 from throughline.config import (
     REPUTABLE_DOMAINS as _REPUTABLE_DOMAINS,
@@ -130,6 +130,9 @@ def _search(query: str, max_results: int) -> dict:
     if _outage is not None:
         raise SearchUnavailable(_outage)
     try:
+        # No exclude_domains: Tavily drops excluded results without filling the
+        # slots, so fewer usable results come back. Unwanted domains are
+        # dropped after the search instead (see _DROPPED_DOMAINS).
         return _client().search(query, max_results=max_results, topic="news", days=7)
     except _FATAL_SEARCH_ERRORS as exc:
         _outage = _describe(exc)
@@ -147,9 +150,10 @@ def _unavailable(exc: SearchUnavailable) -> str:
 # Legitimacy is enforced deterministically, not left to the model's judgement.
 # The trust lists (deny/allow domains) and discovery seeds now live in
 # sources.toml and are loaded via throughline.config, so they can be tuned
-# without editing code. Press-release / wire domains are dropped outright so they
-# never reach a researcher; reputable domains are tagged so the model gets a
-# deterministic signal; everything else passes through as "unverified".
+# without editing code. Press-release / wire domains and non-sources (social
+# posts, profiles, the search provider's own pages) are dropped from results so
+# they never reach a researcher; reputable domains are tagged so the model gets
+# a deterministic signal; everything else passes through as "unverified".
 
 
 def _domain(url: str) -> str:
@@ -200,8 +204,8 @@ def scan_ai_week(extra_query: str = "") -> str:
             url = item.get("url", "")
             if not url or url in seen:
                 continue
-            if _domain_in(url, _PRESS_RELEASE_DOMAINS):
-                continue  # drop press-release / wire slop before it is seen
+            if _domain_in(url, _DROPPED_DOMAINS):
+                continue  # drop press releases and non-sources before they are seen
             seen.add(url)
             title = item.get("title", "").strip()
             snippet = (item.get("content", "") or "").strip().replace("\n", " ")
@@ -222,7 +226,8 @@ def internet_search(query: str, research_folder: str = "", max_results: int = 8)
     automatically, so you never need to copy search output into a file yourself.
 
     Returns raw Tavily results (titles, URLs, content). Press-release / wire
-    domains are removed before returning, and each remaining result carries a
+    domains and non-sources (social posts, profiles, the search provider's own
+    pages) are removed before returning, and each remaining result carries a
     `source_quality` of "reputable" or "unverified". Prefer independent,
     reputable sources — researchers, analysts, primary papers — over vendor
     marketing blogs.
@@ -250,8 +255,8 @@ def internet_search(query: str, research_folder: str = "", max_results: int = 8)
     kept = []
     for item in res.get("results", []):
         url = item.get("url", "")
-        if _domain_in(url, _PRESS_RELEASE_DOMAINS):
-            continue  # drop press-release / wire slop
+        if _domain_in(url, _DROPPED_DOMAINS):
+            continue  # drop press releases and non-sources
         item["source_quality"] = (
             "reputable" if _domain_in(url, _REPUTABLE_DOMAINS) else "unverified"
         )

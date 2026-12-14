@@ -31,6 +31,11 @@ PRESS_RELEASE_DOMAINS = frozenset(_cfg.get("deny", []))
 # Path segments that mark a press release or paid post on an otherwise real
 # outlet's domain. Scored after the run (see scoring.score_press_release_path).
 PRESS_RELEASE_PATHS = frozenset(p.strip("/").lower() for p in _cfg.get("deny_paths", []))
+# Not sources at all: the search provider's own pages, profiles, social posts.
+NON_SOURCE_DOMAINS = frozenset(_cfg.get("exclude", []))
+# Dropped from search results before a researcher sees them: press releases
+# and non-sources.
+DROPPED_DOMAINS = PRESS_RELEASE_DOMAINS | NON_SOURCE_DOMAINS
 # Reputable domains: tagged so the model gets a deterministic quality signal.
 REPUTABLE_DOMAINS = frozenset(_cfg.get("allow", []))
 # Broad discovery seeds for scan_ai_week.
