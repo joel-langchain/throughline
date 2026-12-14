@@ -25,21 +25,28 @@ Two controls:
   alert says so. Going over budget does not hold the report back: the report
   is fine, the spend is what needs a look.
 
-The meter is process-wide, like the search-outage flag in ``tools``: the editor
-resets it when a run starts, and every agent in the run adds to it.
+The meter is a callback on the two model objects in ``models``, so it sees
+every call they make: the agents', and also the site-rating and logic-check
+calls that run outside any agent. Each run has its own meter, keyed by the
+run's id from the LangGraph config, so a manual run started during the Monday
+run does not reset the Monday run's count.
 """
 
 from __future__ import annotations
 
 import logging
 import threading
+from collections import OrderedDict
 from dataclasses import dataclass, field
 
 from langchain.agents.middleware import AgentMiddleware
+from langchain.agents.middleware.types import ModelResponse
 from langchain.agents.structured_output import ProviderStrategy, ToolStrategy
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.errors import GraphBubbleUp
 
-from throughline.config import RUN_USD, TASK_MODEL_CALLS
+from throughline.config import TASK_MODEL_CALLS
 
 logger = logging.getLogger("throughline.budget")
 
@@ -105,53 +112,84 @@ class RunMeter:
         with self.lock:
             self.capped.append(task)
 
-    @property
-    def over_budget(self) -> bool:
-        return self.cost_usd > RUN_USD
+
+# One meter per run, keyed by the run's id. Kept to the most recent few, since
+# a run's meter is only read when that run ends.
+_meters: OrderedDict[str, RunMeter] = OrderedDict()
+_meters_lock = threading.Lock()
+_KEEP = 20
+# Calls made outside any LangGraph run (scripts, tests) share this meter.
+NO_RUN = "no-run"
 
 
-_meter = RunMeter()
+def _run_key() -> str:
+    """The current run's id, from the LangGraph config, or ``NO_RUN``.
+
+    Subagents, and the site-rating and logic-check threads (which copy the
+    context they start in), see the same config as the editor that started
+    them, so every call in one run lands in one meter.
+    """
+    try:
+        from langgraph.config import get_config
+
+        config = get_config()
+    except Exception:  # noqa: BLE001 - outside a run there is no config
+        return NO_RUN
+    configurable = config.get("configurable") or {}
+    metadata = config.get("metadata") or {}
+    key = (
+        configurable.get("run_id")
+        or metadata.get("run_id")
+        or configurable.get("thread_id")
+        or metadata.get("thread_id")
+    )
+    return str(key) if key else NO_RUN
 
 
 def meter() -> RunMeter:
-    return _meter
+    """The current run's meter."""
+    key = _run_key()
+    with _meters_lock:
+        found = _meters.get(key)
+        if found is None:
+            found = _meters[key] = RunMeter()
+            while len(_meters) > _KEEP:
+                _meters.popitem(last=False)
+        return found
 
 
 def reset() -> None:
-    """Start a new run's meter. Called by the editor when a run starts."""
-    global _meter
-    _meter = RunMeter()
+    """Start the current run's meter at zero. Called by the editor when a run starts."""
+    key = _run_key()
+    with _meters_lock:
+        _meters[key] = RunMeter()
+        _meters.move_to_end(key)
+        while len(_meters) > _KEEP:
+            _meters.popitem(last=False)
 
 
-def _model_name(model: object) -> str:
-    return str(getattr(model, "model", None) or getattr(model, "model_name", "") or "")
+class UsageMeter(BaseCallbackHandler):
+    """Adds each call's cost to the current run's meter. Attached to a model object.
 
+    ``run_inline`` makes LangChain call it in the caller's own context, async
+    runs included, so ``_run_key`` sees the run's config.
+    """
 
-def _record(request, response) -> None:
-    name = _model_name(request.model)
-    for message in getattr(response, "result", None) or []:
-        if isinstance(message, AIMessage):
-            _meter.add(call_cost(name, message.usage_metadata))
+    run_inline = True
 
+    def __init__(self, model_name: str):
+        super().__init__()
+        self.model_name = model_name
 
-class UsageMeterMiddleware(AgentMiddleware):
-    """Adds every model call's cost to the run's meter. Never changes the call."""
-
-    def wrap_model_call(self, request, handler):
-        response = handler(request)
+    def on_llm_end(self, response, **kwargs) -> None:
         try:
-            _record(request, response)
+            for generations in response.generations:
+                for generation in generations:
+                    message = getattr(generation, "message", None)
+                    if isinstance(message, AIMessage):
+                        meter().add(call_cost(self.model_name, message.usage_metadata))
         except Exception as exc:  # noqa: BLE001 - metering must not cost the run
             logger.warning("could not meter a model call: %s", exc)
-        return response
-
-    async def awrap_model_call(self, request, handler):
-        response = await handler(request)
-        try:
-            _record(request, response)
-        except Exception as exc:  # noqa: BLE001 - metering must not cost the run
-            logger.warning("could not meter a model call: %s", exc)
-        return response
 
 
 def _answers_as_json(request) -> bool:
@@ -175,6 +213,18 @@ def calls_so_far(messages: list) -> int:
     return sum(1 for m in messages if isinstance(m, AIMessage))
 
 
+def _history(request) -> list:
+    """The task's whole history.
+
+    Counted from state, not from ``request.messages``: once a long task's
+    context fills, deepagents' summarization (outside this middleware) replaces
+    the request's messages with a summary and the latest turns, which would
+    restart the count. State keeps every message.
+    """
+    state = getattr(request, "state", None) or {}
+    return state.get("messages") or request.messages
+
+
 class TaskBudgetMiddleware(AgentMiddleware):
     """Ends a subagent's tool loop after ``limit`` model calls.
 
@@ -196,10 +246,11 @@ class TaskBudgetMiddleware(AgentMiddleware):
         return f"TaskBudget[{self.task}]"
 
     def _closing(self, request):
-        if calls_so_far(request.messages) < self.limit:
+        calls = calls_so_far(_history(request))
+        if calls < self.limit:
             return request
-        if calls_so_far(request.messages) == self.limit:
-            _meter.cap(self.task)
+        if calls == self.limit:
+            meter().cap(self.task)
             print(
                 f"[budget] {self.task} reached {self.limit} model calls; answering now",
                 flush=True,
@@ -215,11 +266,51 @@ class TaskBudgetMiddleware(AgentMiddleware):
             )
         return request.override(messages=messages, tools=[])
 
+    def _gave_up(self, exc: Exception) -> ModelResponse:
+        """End the task with a plain message when its closing call fails.
+
+        Raising would fail the task, and the editor's failure guard would then
+        run it again from the start, up to another full budget of calls. A
+        message with no tool calls ends the task instead; the editor reads it
+        as a delegation that returned no result.
+        """
+        print(
+            f"[budget] {self.task} closing call failed: {type(exc).__name__}",
+            flush=True,
+        )
+        return ModelResponse(
+            result=[
+                AIMessage(
+                    content=(
+                        f"This {self.task} task used its budget of model calls and "
+                        f"its final answer failed ({type(exc).__name__}). It returned "
+                        "no result. Do not run it again."
+                    )
+                )
+            ]
+        )
+
     def wrap_model_call(self, request, handler):
-        return handler(self._closing(request))
+        closing = self._closing(request)
+        if closing is request:
+            return handler(request)
+        try:
+            return handler(closing)
+        except GraphBubbleUp:
+            raise
+        except Exception as exc:  # noqa: BLE001 - see _gave_up
+            return self._gave_up(exc)
 
     async def awrap_model_call(self, request, handler):
-        return await handler(self._closing(request))
+        closing = self._closing(request)
+        if closing is request:
+            return await handler(request)
+        try:
+            return await handler(closing)
+        except GraphBubbleUp:
+            raise
+        except Exception as exc:  # noqa: BLE001 - see _gave_up
+            return self._gave_up(exc)
 
 
 _BUDGET_SPENT = "You have used this task's budget of model calls, so you cannot call any more tools."

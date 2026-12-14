@@ -8,11 +8,13 @@ from typing import Any
 
 import pytest
 from langchain.agents import create_agent
+from langchain.agents.middleware import before_agent
 from langchain.agents.middleware.types import ModelRequest
 from langchain.agents.structured_output import ToolStrategy
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.runnables.config import ContextThreadPoolExecutor
 from langchain_core.tools import tool
 
 from throughline import budget, config
@@ -24,9 +26,9 @@ USAGE = {"input_tokens": 1000, "output_tokens": 100}
 
 @pytest.fixture(autouse=True)
 def _fresh_meter():
-    budget.reset()
+    budget._meters.clear()
     yield
-    budget.reset()
+    budget._meters.clear()
 
 
 @tool
@@ -42,6 +44,8 @@ class LoopingModel(BaseChatModel):
     """
 
     answer_after: int | None = None
+    fail_closing: bool = False
+    tool: str = "grep"
     seen: list[dict] = []
 
     @property
@@ -57,6 +61,8 @@ class LoopingModel(BaseChatModel):
         self.seen.append({"messages": list(messages), **kwargs})
         calls = sum(isinstance(m, AIMessage) for m in messages)
         stopped = kwargs.get("tool_choice") == {"type": "none"}
+        if stopped and self.fail_closing:
+            raise RuntimeError("overloaded")
         if stopped or (self.answer_after is not None and calls >= self.answer_after):
             body = json.dumps({"verdict": "APPROVE", "issues": [], "note": "fine"})
             message = AIMessage(
@@ -66,7 +72,7 @@ class LoopingModel(BaseChatModel):
             message = AIMessage(
                 content="",
                 tool_calls=[
-                    {"name": "grep", "args": {"pattern": "x"}, "id": f"c{calls}"}
+                    {"name": self.tool, "args": {"pattern": "x"}, "id": f"c{calls}"}
                 ],
                 usage_metadata={**USAGE, "total_tokens": 1100},
             )
@@ -74,7 +80,12 @@ class LoopingModel(BaseChatModel):
 
 
 def _model(**kwargs) -> LoopingModel:
-    return LoopingModel(seen=[], profile={"structured_output": True}, **kwargs)
+    return LoopingModel(
+        seen=[],
+        profile={"structured_output": True},
+        callbacks=[budget.UsageMeter("claude-haiku-4-5")],
+        **kwargs,
+    )
 
 
 def _agent(model: LoopingModel, limit: int):
@@ -82,7 +93,6 @@ def _agent(model: LoopingModel, limit: int):
         model,
         tools=[grep],
         middleware=[
-            budget.UsageMeterMiddleware(),
             budget.TaskBudgetMiddleware(
                 "final-pass-reviewer", budget.REVIEWER_CLOSING, limit=limit
             ),
@@ -179,9 +189,60 @@ def test_every_subagent_has_a_budget() -> None:
         ]
         assert [b.task for b in budgets] == [spec["name"]]
         assert budgets[0].limit == config.TASK_MODEL_CALLS
-        assert any(
-            isinstance(m, budget.UsageMeterMiddleware) for m in spec["middleware"]
-        )
+
+
+def test_summarization_does_not_restart_the_count() -> None:
+    # deepagents' summarization shortens request.messages once a long task's
+    # context fills; state still holds every message.
+    middleware = budget.TaskBudgetMiddleware("citation-verifier", "stop", limit=3)
+    history = [HumanMessage(content="go")]
+    for i in range(3):
+        history += [
+            AIMessage(
+                content="", tool_calls=[{"name": "grep", "args": {}, "id": f"g{i}"}]
+            ),
+            ToolMessage(content="r", tool_call_id=f"g{i}"),
+        ]
+    request = ModelRequest(
+        model=_model(),
+        messages=[HumanMessage(content="summary of the task so far"), *history[-2:]],
+        tools=[grep],
+        response_format=FinalPassResult,
+        state={"messages": history},
+    )
+    closing = middleware._closing(request)
+    assert closing is not request
+    assert closing.model_settings["tool_choice"] == {"type": "none"}
+    assert budget.meter().capped == ["citation-verifier"]
+
+
+def test_a_failed_closing_call_ends_the_task_without_raising() -> None:
+    # Raising would make the editor's failure guard run the task again from the
+    # start, up to another full budget.
+    model = _model(fail_closing=True)
+    out = _agent(model, limit=2).invoke(_ask())
+    assert len(model.seen) == 3
+    assert out.get("structured_response") is None
+    assert "returned no result" in out["messages"][-1].content
+    assert not out["messages"][-1].tool_calls
+
+
+def test_a_failed_closing_call_ends_the_async_task_too() -> None:
+    model = _model(fail_closing=True)
+    out = asyncio.run(_agent(model, limit=2).ainvoke(_ask()))
+    assert len(model.seen) == 3
+    assert "returned no result" in out["messages"][-1].content
+
+
+def test_both_models_carry_the_usage_meter() -> None:
+    from throughline.models import model, strong_model
+
+    for chat_model, name in (
+        (model, "claude-haiku-4-5"),
+        (strong_model, "claude-sonnet-4-6"),
+    ):
+        meters = [c for c in chat_model.callbacks if isinstance(c, budget.UsageMeter)]
+        assert [m.model_name for m in meters] == [name]
 
 
 def test_the_verifier_leaves_unchecked_claims_out_without_more_research() -> None:
@@ -229,10 +290,54 @@ def test_an_unknown_model_is_priced_high_and_no_usage_is_free() -> None:
 
 def test_the_meter_adds_every_call_in_the_task() -> None:
     _agent(_model(answer_after=2), limit=60).invoke(_ask())
-    # LoopingModel has no model name, so each call is priced as Sonnet.
-    per_call = budget.call_cost("", USAGE)
+    per_call = budget.call_cost("claude-haiku-4-5", USAGE)
     assert budget.meter().calls == 3
     assert budget.meter().cost_usd == pytest.approx(3 * per_call)
+
+
+def test_calls_outside_the_agent_loop_are_metered_too() -> None:
+    # The site-rating and logic-check calls run in threads that copy the run's
+    # context, outside any agent. A callback on the model still sees them.
+    side = _model(answer_after=0)
+
+    @tool
+    def rate(pattern: str) -> str:
+        """Rate something with a side call in a worker thread."""
+        with ContextThreadPoolExecutor(max_workers=1) as pool:
+            pool.submit(side.invoke, "rate this").result()
+        return "rated"
+
+    agent = create_agent(
+        _model(tool="rate"),
+        tools=[rate],
+        middleware=[budget.TaskBudgetMiddleware("t", "stop", limit=1)],
+        response_format=FinalPassResult,
+    )
+    config = {"configurable": {"thread_id": "run-a"}}
+    agent.invoke(_ask(), config)
+    # Two agent calls (one tool call, then the closing answer) and the side call.
+    assert budget._meters["run-a"].calls == 3
+
+
+def test_each_run_has_its_own_meter() -> None:
+    @before_agent
+    def start(state, runtime):
+        budget.reset()
+
+    def run(thread: str, answer_after: int) -> None:
+        agent = create_agent(
+            _model(answer_after=answer_after),
+            tools=[grep],
+            middleware=[start],
+            response_format=FinalPassResult,
+        )
+        agent.invoke(_ask(), {"configurable": {"thread_id": thread}})
+
+    run("monday", 3)
+    run("manual", 1)  # starting another run does not reset Monday's meter
+    assert budget._meters["monday"].calls == 4
+    assert budget._meters["manual"].calls == 2
+    assert budget.NO_RUN not in budget._meters
 
 
 def test_reset_starts_a_new_run() -> None:

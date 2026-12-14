@@ -119,9 +119,7 @@ def todays_date_middleware(request) -> str:
 
 # Attached to every subagent spec below, so the researcher, verifier, and reviewer
 # know the date as well as the editor does.
-# The usage meter is here too, so every subagent's model calls count toward the
-# run's cost (see budget.py).
-subagent_middleware = [todays_date_middleware, budget.UsageMeterMiddleware()]
+subagent_middleware = [todays_date_middleware]
 
 
 # --- The research subagent -------------------------------------------------
@@ -1083,7 +1081,6 @@ def build_agent(checkpointer=None, *, persistent_memory=False, review=True):
             reset_search_outage_middleware,
             reset_run_meter_middleware,
             todays_date_middleware,
-            budget.UsageMeterMiddleware(),
             # Outside the guard, so a retried review is checked once.
             logic_check_middleware,
             # Outside the guard too, so only the verifier's final result is checked.

@@ -18,6 +18,8 @@ from typing import Literal
 from dotenv import load_dotenv
 from langchain.chat_models import init_chat_model
 
+from throughline.budget import UsageMeter
+
 load_dotenv(dotenv_path=Path(__file__).resolve().parents[2] / ".env", override=True)
 
 ModelName = Literal["claude-haiku-4-5", "claude-sonnet-4-6"]
@@ -52,8 +54,16 @@ def _gateway_kwargs() -> dict[str, str]:
 
 
 def build_model(model_name: ModelName):
-    """Build a chat model, routing through the LangSmith gateway when configured."""
-    return init_chat_model(f"anthropic:{model_name}", **_gateway_kwargs())
+    """Build a chat model, routing through the LangSmith gateway when configured.
+
+    The usage meter rides on the model object itself, so every call it makes is
+    priced into the run's cost, inside an agent or not (see budget.py).
+    """
+    return init_chat_model(
+        f"anthropic:{model_name}",
+        callbacks=[UsageMeter(model_name)],
+        **_gateway_kwargs(),
+    )
 
 
 model = build_model(WORKER_MODEL)
