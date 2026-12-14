@@ -580,10 +580,12 @@ task_failure_guard = ToolRetryMiddleware(
 # written, runs while the editor briefs the reviewer and the reviewer reads, and
 # is collected when the reviewer returns. Its findings join the reviewer's
 # issues and turn APPROVE into REVISE, so the editor fixes them in the revision
-# pass it already has. Only the first review is checked: the confirming
-# re-review would wait on a second check, and its verdict ends the pass either
-# way. A check that fails or overruns its wait leaves the reviewer's result as
-# it was.
+# pass it already has. Only the first review that comes back readable is
+# checked: the confirming re-review would wait on a second check, and its
+# verdict ends the pass either way. A review that fails (an error, or a reply
+# that does not parse) cannot carry the findings, so the next review is checked
+# instead and joins the same check if the report has not changed. A check that
+# fails or overruns its wait leaves the reviewer's result as it was.
 
 
 def _is_review_call(request: ToolCallRequest) -> bool:
@@ -593,27 +595,44 @@ def _is_review_call(request: ToolCallRequest) -> bool:
     return tool_call.get("args", {}).get("subagent_type") == final_pass_reviewer["name"]
 
 
-def _reviews_so_far(state: dict | None) -> int:
-    """How many final-pass reviews the editor has asked for, the current one included."""
-    count = 0
-    for message in (state or {}).get("messages") or []:
-        for call in getattr(message, "tool_calls", None) or []:
-            if call.get("name") == "task" and (
-                call.get("args", {}).get("subagent_type") == final_pass_reviewer["name"]
-            ):
-                count += 1
-    return count
+def _readable_review(message: object) -> FinalPassResult | None:
+    """The reviewer's result in a ToolMessage, or None if it failed or does not parse."""
+    if not isinstance(message, ToolMessage) or message.status == "error":
+        return None
+    try:
+        return FinalPassResult.model_validate_json(message.text)
+    except ValueError:
+        return None
+
+
+def _review_delivered(state: dict | None) -> bool:
+    """True once a final-pass review has come back with a readable result.
+
+    Counting review calls instead would skip the check for good after a first
+    review that failed, so its findings would never reach the editor.
+    """
+    messages = (state or {}).get("messages") or []
+    review_ids = {
+        call.get("id")
+        for message in messages
+        for call in getattr(message, "tool_calls", None) or []
+        if call.get("name") == "task"
+        and call.get("args", {}).get("subagent_type") == final_pass_reviewer["name"]
+    }
+    return any(
+        isinstance(message, ToolMessage)
+        and message.tool_call_id in review_ids
+        and _readable_review(message) is not None
+        for message in messages
+    )
 
 
 def _add_logic_findings(
     message: object, findings: list[logic_check.LogicFinding]
 ) -> object:
     """A reviewer ToolMessage with the findings added, or the message unchanged."""
-    if not isinstance(message, ToolMessage) or message.status == "error":
-        return message
-    try:
-        result = FinalPassResult.model_validate_json(message.text)
-    except ValueError:
+    result = _readable_review(message)
+    if result is None:
         return message
     merged = result.model_copy(
         update={
@@ -647,7 +666,7 @@ class LogicCheckMiddleware(AgentMiddleware):
     """Start the logic check on the report write; add its findings to the review."""
 
     def wrap_tool_call(self, request, handler):
-        if _reviews_so_far(request.state) > (1 if _is_review_call(request) else 0):
+        if _review_delivered(request.state):
             return handler(request)
         if _is_report_write(request):
             result = handler(request)
@@ -665,7 +684,7 @@ class LogicCheckMiddleware(AgentMiddleware):
         return merge_logic_findings(result, logic_check.collect(pending))
 
     async def awrap_tool_call(self, request, handler):
-        if _reviews_so_far(request.state) > (1 if _is_review_call(request) else 0):
+        if _review_delivered(request.state):
             return await handler(request)
         if _is_report_write(request):
             result = await handler(request)

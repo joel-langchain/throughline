@@ -400,17 +400,64 @@ def test_the_async_path_merges_too(fake_judge) -> None:
     assert _parsed(asyncio.run(run())).verdict == "REVISE"
 
 
-def test_the_confirming_re_review_is_not_checked_again(fake_judge) -> None:
+def _review_call(call_id: str):
     from langchain_core.messages import AIMessage
 
-    def review_call(call_id: str) -> AIMessage:
-        args = {"subagent_type": "final-pass-reviewer", "description": "Review."}
-        return AIMessage("", tool_calls=[{"name": "task", "args": args, "id": call_id}])
+    args = {"subagent_type": "final-pass-reviewer", "description": "Review."}
+    return AIMessage("", tool_calls=[{"name": "task", "args": args, "id": call_id}])
 
+
+def _review_reply(call_id: str, *, readable: bool = True, error: bool = False):
+    content = _review_result().update["messages"][0].content if readable else "not json"
+    return ToolMessage(content, tool_call_id=call_id, status="error" if error else "success")
+
+
+def test_the_confirming_re_review_is_not_checked_again(fake_judge) -> None:
     request = _review_request()
-    request.state["messages"] = [review_call("r0"), review_call("r1")]
+    request.state["messages"] = [_review_call("r0"), _review_reply("r0"), _review_call("r1")]
     approved = _review_result()
     assert (
         logic_check_middleware.wrap_tool_call(request, lambda _r: approved) is approved
     )
+    assert logic_check._pending == {}
+
+
+@pytest.mark.parametrize(
+    "failed",
+    [
+        {"error": True, "readable": False},  # the retry guard's "failed twice" message
+        {"readable": False},  # a reply that does not parse
+    ],
+    ids=["error", "unparseable"],
+)
+def test_after_a_failed_review_the_next_review_gets_the_findings(fake_judge, failed) -> None:
+    logic_check_middleware.wrap_tool_call(_write_request(), _written)
+    first = _review_request()
+    first.state["messages"] = [_review_call("r0")]
+    error = ToolMessage("failed twice", tool_call_id="r0", status="error")
+    assert logic_check_middleware.wrap_tool_call(first, lambda _r: error) is error
+
+    retry = _review_request()
+    retry.state["messages"] = [
+        _review_call("r0"),
+        _review_reply("r0", **failed),
+        _review_call("r1"),
+    ]
+    merged = _parsed(logic_check_middleware.wrap_tool_call(retry, lambda _r: _review_result()))
+    assert merged.verdict == "REVISE"
+    assert all(i.startswith("Logic check") for i in merged.issues)
+    assert len(logic_check._pending) == 1, "the retry joined the check, not a second one"
+
+
+def test_a_rewrite_after_a_failed_review_is_checked(fake_judge) -> None:
+    request = _write_request()
+    request.state = {"messages": [_review_call("r0"), _review_reply("r0", error=True)]}
+    logic_check_middleware.wrap_tool_call(request, _written)
+    assert len(logic_check._pending) == 1
+
+
+def test_a_write_after_a_readable_review_starts_no_check(fake_judge) -> None:
+    request = _write_request()
+    request.state = {"messages": [_review_call("r0"), _review_reply("r0")]}
+    logic_check_middleware.wrap_tool_call(request, _written)
     assert logic_check._pending == {}
