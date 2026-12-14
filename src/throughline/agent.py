@@ -50,7 +50,7 @@ from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.types import Command
 
-from throughline import logic_check, site_ratings
+from throughline import budget, logic_check, site_ratings
 from throughline.citations import renumber as renumber_citations
 from throughline.config import (
     MAX_VERIFY_RETRIES,
@@ -194,7 +194,12 @@ topic_researcher = {
     # The quarantine middleware archives each search itself, so the evidence the
     # verifier checks against is the tool's own output rather than the
     # researcher's retelling of it.
-    "middleware": [*subagent_middleware, QuarantineSourcesMiddleware()],
+    # The budget ends a search loop that has gone on far past a normal topic.
+    "middleware": [
+        *subagent_middleware,
+        QuarantineSourcesMiddleware(),
+        budget.TaskBudgetMiddleware("topic-researcher", budget.RESEARCHER_CLOSING),
+    ],
     # The verdict gates whether a topic reaches the report, so it is a typed
     # field the model must fill, not a header the editor has to parse.
     "response_format": ResearchResult,
@@ -271,7 +276,12 @@ citation_verifier = {
     "tools": [],
     "model": model,
     "permissions": verifier_permissions,
-    "middleware": subagent_middleware,
+    # The budget ends a grep loop: the runaway verifiers that drove the costly
+    # runs made 200 to 500 model calls on one topic.
+    "middleware": [
+        *subagent_middleware,
+        budget.TaskBudgetMiddleware("citation-verifier", budget.VERIFIER_CLOSING),
+    ],
     "response_format": VerificationResult,
 }
 
@@ -367,7 +377,11 @@ final_pass_reviewer = {
     "tools": [],
     "model": model,
     "permissions": final_pass_permissions,
-    "middleware": [*subagent_middleware, final_pass_findings_middleware],
+    "middleware": [
+        *subagent_middleware,
+        final_pass_findings_middleware,
+        budget.TaskBudgetMiddleware("final-pass-reviewer", budget.REVIEWER_CLOSING),
+    ],
     "response_format": FinalPassResult,
 }
 
@@ -976,6 +990,13 @@ def reset_search_outage_middleware(state, runtime) -> None:
     return None
 
 
+@before_agent
+def reset_run_meter_middleware(state, runtime) -> None:
+    """Start each run's cost meter at zero (see budget.py)."""
+    budget.reset()
+    return None
+
+
 @after_agent
 def renumber_citations_middleware(state, runtime) -> dict | None:
     """After the editor finishes: renumber the report, deliver it, then score the run.
@@ -1003,7 +1024,11 @@ def renumber_citations_middleware(state, runtime) -> dict | None:
     final_body = update["files"][REPORT_PATH]["content"] if update else _report_body(files)
     delivered = deliver_report(final_body) if final_body else None
     signals = record_run_signals(
-        state, final_body or "", delivered=delivered, search_outage=search_outage()
+        state,
+        final_body or "",
+        delivered=delivered,
+        search_outage=search_outage(),
+        spend=budget.meter(),
     )
     alert = alert_text(signals)
     published = publish_run(
@@ -1054,6 +1079,7 @@ def build_agent(checkpointer=None, *, persistent_memory=False, review=True):
         interrupt_on=report_review if review else None,
         middleware=[
             reset_search_outage_middleware,
+            reset_run_meter_middleware,
             todays_date_middleware,
             # Outside the guard, so a retried review is checked once.
             logic_check_middleware,

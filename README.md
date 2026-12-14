@@ -122,6 +122,14 @@ then each kept topic is checked before it can reach the report:
   `SINGLE_SOURCE` and is left out. `sources.toml` overrides the ratings, and a
   site with no rating yet gets the benefit of the doubt. At most 300 new sites
   are rated per run.
+- **Cost controls** — each subagent task gets 100 model calls with tools. A task
+  that reaches the budget has its tools switched off and returns its result from
+  what it has found; a verifier grades any claim it did not finish as
+  `SINGLE_SOURCE`, so the claim is left out with no extra research. Normal tasks
+  stay well under the budget; the tasks that reach it are stuck in a tool loop,
+  which is what made the expensive runs expensive. Every model call is also
+  priced as it happens, and a run that costs more than $15 sends an alert. Both
+  numbers are in `sources.toml`.
 - **Evidence captured in code, not by asking** — the archive the verifier reads
   is written by a middleware, one file per search, exactly as the search tool
   returned it. Asking the researcher to paste its sources verbatim did not hold:
@@ -486,14 +494,15 @@ _Done:_
 - [x] Public [dashboard](https://joel-langchain.github.io/throughline/). Each run
   publishes its report, scores, and cost to a read-only page. A week whose alert
   fired is recorded with the reason and no report
+- [x] Cost controls — a model call budget per subagent task, which ends the tool
+  loops that drove the expensive runs, and an alert when a run costs more than
+  $15
 
 _Next:_
 
 - [ ] Same TL;DR + ranked headlines at the top of `report.md` itself, not just Slack
 - [ ] More output formats (social teaser, email digest)
 - [ ] LinkedIn posting via MCP (draft → review → post)
-- [ ] Cost controls. Per-run cost and its split by stage are now tracked; still to
-  come is a token budget per run, with an alert when a run goes over it
 - [ ] Dashboard on a custom domain, so its address stays the same if the repo moves
 
 ### Loop 4 · Improvement
