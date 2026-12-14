@@ -662,6 +662,15 @@ function lineChart(container, { title, sub, series }) {
   }, (i) => `${shortDate(state.runs[i].date)}: ${present.map((sr) => `${sr.short} ${fmt.pct(sr.value(state.runs[i]))}`).join(", ")}`);
 }
 
+// From this week source_quality is the share of cited sites that are not weak, by
+// the learned site ratings. Earlier weeks scored the share on the trusted list,
+// which is not comparable, so they are not shown as source quality.
+const SITE_KINDS_FROM = "2026-12-21";
+
+function siteQuality(r) {
+  return r.published && r.date >= SITE_KINDS_FROM ? score(r, "source_quality") : null;
+}
+
 function renderCharts() {
   const root = document.getElementById("charts");
   root.replaceChildren();
@@ -669,11 +678,12 @@ function renderCharts() {
   stackedCost(root);
   lineChart(root, {
     title: "Source quality",
-    sub: "Share of cited sites on the trusted list, of claims with a primary source or two independent ones, " +
-      "and of sources dated inside the report's week. Weeks before 23 Nov had their dates scored afterwards.",
+    sub: "Share of cited sites that are not aggregators, social posts, or marketing (from 21 Dec, by learned site " +
+      "ratings), of claims with a primary source or two independent ones, and of sources dated inside the " +
+      "report's week. Weeks before 23 Nov had their dates scored afterwards.",
     series: [
-      { label: "Cited sites on the trusted list", short: "trusted sites", color: css("--series-1"),
-        value: (r) => (r.published ? score(r, "source_quality") : null) },
+      { label: "Cited sites not weak", short: "sites not weak", color: css("--series-1"),
+        value: siteQuality },
       { label: "Claims corroborated", short: "claims corroborated", color: css("--series-2"),
         value: (r) => (r.published ? score(r, "claims_corroborated") : null) },
       { label: "Sources dated this week", short: "dated this week", color: css("--series-3"),
@@ -694,7 +704,7 @@ function renderCharts() {
 // --- table view ------------------------------------------------------------------
 
 function renderTable() {
-  const head = ["Week", "Status", "Topics", "Sources", "Trusted sites", "Claims corroborated",
+  const head = ["Week", "Status", "Topics", "Sources", "Sites not weak", "Claims corroborated",
     "Dated this week", "Press release cited", "Cost",
     ...STAGES.map(([, label]) => label), "Run time"];
   const rows = [...state.runs].reverse().map((r) => [
@@ -702,7 +712,7 @@ function renderTable() {
     r.published ? "Published" : "No report",
     r.published ? String(r.topics.length) : "–",
     r.published ? fmt.int(score(r, "source_count")) : "–",
-    r.published ? fmt.pct(score(r, "source_quality")) : "–",
+    siteQuality(r) != null ? fmt.pct(siteQuality(r)) : "–",
     r.published ? fmt.pct(score(r, "claims_corroborated")) : "–",
     r.published ? fmt.pct(score(r, "source_recency")) : "–",
     r.published && score(r, "press_release_path") != null ? (score(r, "press_release_path") === 0 ? "Yes" : "No") : "–",
