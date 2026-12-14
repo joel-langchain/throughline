@@ -1,5 +1,7 @@
 """Shared test setup."""
 
+from concurrent.futures import wait
+
 import pytest
 
 from throughline import site_ratings
@@ -18,7 +20,8 @@ def _no_site_rating_calls(monkeypatch, tmp_path):
     # that, and never touch the real local ratings file.
     monkeypatch.setattr(site_ratings, "_rater_factory", _NoRatings)
     monkeypatch.setattr(site_ratings, "LOCAL_FILE", tmp_path / "site-ratings.json")
-    site_ratings.start_run({})
+    site_ratings._reset()
     yield
-    site_ratings.settle(timeout=5)
-    site_ratings.start_run({})
+    site_ratings._flush()
+    wait(set(site_ratings._future_of.values()), timeout=5)
+    site_ratings._reset()

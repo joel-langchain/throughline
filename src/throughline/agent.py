@@ -742,13 +742,36 @@ def _is_verify_call(request: ToolCallRequest) -> bool:
     return tool_call.get("args", {}).get("subagent_type") == citation_verifier["name"]
 
 
+def _verification(message: object) -> VerificationResult | None:
+    """The verifier's result in a ToolMessage, or None if it failed or does not parse."""
+    if not isinstance(message, ToolMessage) or message.status == "error":
+        return None
+    try:
+        return VerificationResult.model_validate_json(message.content)
+    except (ValueError, TypeError):
+        return None
+
+
+def _messages(result: object) -> list:
+    if isinstance(result, Command) and isinstance(result.update, dict):
+        return list(result.update.get("messages") or [])
+    return [result]
+
+
+def verified_sites(result: object) -> set[str]:
+    """The sites behind the CORROBORATED claims in a verifier's tool result."""
+    sites: set[str] = set()
+    for message in _messages(result):
+        found = _verification(message)
+        if found is not None:
+            sites |= site_ratings.sites_to_check(found.model_dump())
+    return sites
+
+
 def _downgrade_message(message: object) -> object:
     """A verifier ToolMessage with weak corroboration downgraded, or it unchanged."""
-    if not isinstance(message, ToolMessage) or message.status == "error":
-        return message
-    try:
-        result = VerificationResult.model_validate_json(message.content)
-    except (ValueError, TypeError):
+    result = _verification(message)
+    if result is None:
         return message
     found = result.model_dump()
     changed = site_ratings.downgrade(found)
@@ -762,47 +785,60 @@ def _downgrade_message(message: object) -> object:
 def downgrade_weak_corroboration(result: object) -> object:
     """The verifier's tool result with weakly corroborated claims downgraded."""
     if isinstance(result, Command) and isinstance(result.update, dict):
-        messages = result.update.get("messages") or []
-        merged = [_downgrade_message(m) for m in messages]
+        merged = [_downgrade_message(m) for m in _messages(result)]
         return dataclasses.replace(result, update={**result.update, "messages": merged})
     return _downgrade_message(result)
 
 
+def _store(holder: object):
+    return getattr(getattr(holder, "runtime", holder), "store", None)
+
+
+def _kept(added: int) -> None:
+    if added:
+        print(f"[site-ratings] kept {added} new site rating(s)")
+
+
 class SiteRatingsMiddleware(AgentMiddleware):
-    """Load kept ratings, apply them to each verifier result, keep the new ones."""
+    """Load kept ratings, apply them to each verifier result, keep the new ones.
+
+    The verifier's result waits only for the ratings of the sites its own claims
+    cite. New ratings are kept after each verifier result as well as at the end,
+    so a run that stops early does not pay for them again next week.
+    """
 
     def before_agent(self, state, runtime):
-        site_ratings.start_run(site_ratings.load(runtime.store))
+        site_ratings.start_run(site_ratings.load(_store(runtime)))
         return None
 
     async def abefore_agent(self, state, runtime):
-        site_ratings.start_run(await site_ratings.aload(runtime.store))
+        site_ratings.start_run(await site_ratings.aload(_store(runtime)))
         return None
 
     def wrap_tool_call(self, request, handler):
         if not _is_verify_call(request):
             return handler(request)
         result = handler(request)
-        site_ratings.settle()
-        return downgrade_weak_corroboration(result)
+        site_ratings.settle(verified_sites(result))
+        result = downgrade_weak_corroboration(result)
+        _kept(site_ratings.save(_store(request)))
+        return result
 
     async def awrap_tool_call(self, request, handler):
         if not _is_verify_call(request):
             return await handler(request)
         result = await handler(request)
-        await site_ratings.asettle()
-        return downgrade_weak_corroboration(result)
+        await site_ratings.asettle(verified_sites(result))
+        result = downgrade_weak_corroboration(result)
+        _kept(await site_ratings.asave(_store(request)))
+        return result
 
     def after_agent(self, state, runtime):
-        added = site_ratings.save(runtime.store)
-        if added:
-            print(f"[site-ratings] kept {added} new site rating(s)")
+        _kept(site_ratings.save(_store(runtime)))
         return None
 
     async def aafter_agent(self, state, runtime):
-        added = await site_ratings.asave(runtime.store)
-        if added:
-            print(f"[site-ratings] kept {added} new site rating(s)")
+        _kept(await site_ratings.asave(_store(runtime)))
         return None
 
 
