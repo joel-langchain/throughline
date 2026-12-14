@@ -282,7 +282,7 @@ def main(review: bool = False) -> None:
 
     result = final_state
 
-    # The editor's final reply (teaser + kept/dropped summary).
+    # The editor's final reply (kept/dropped summary).
     print("\n" + "=" * 60)
     print(result["messages"][-1].content)
 
