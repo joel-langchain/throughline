@@ -42,6 +42,13 @@ _ratings = _cfg.get("site_ratings", {})
 SITE_KIND_OVERRIDES = {str(k).lower(): str(v) for k, v in _ratings.get("kinds", {}).items()}
 SITE_RATINGS_MAX_NEW = int(_ratings.get("max_new_per_run", 300))
 
+# Cost controls (see budget.py): the model calls one subagent task may make with
+# tools before it must answer, and the run cost in US dollars above which the
+# end-of-run alert fires.
+_budget = _cfg.get("budget", {})
+TASK_MODEL_CALLS = int(_budget.get("task_model_calls", 100))
+RUN_USD = float(_budget.get("run_usd", 15.0))
+
 # Verification loop: how many times the editor may re-dispatch a researcher to
 # close unsupported-citation gaps before it must give up and drop the claims.
 # A hard cap on the verify -> re-research -> re-verify loop (bounds loop 2).

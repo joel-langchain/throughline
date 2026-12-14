@@ -304,12 +304,41 @@ def health_signals(
     return signals
 
 
+def spend_signals(spend: object | None) -> list[Signal]:
+    """What the run cost and whether it stayed in budget (see budget.py)."""
+    if spend is None:
+        return []
+    from throughline.config import RUN_USD
+
+    cost = float(getattr(spend, "cost_usd", 0.0))
+    calls = int(getattr(spend, "calls", 0))
+    capped = list(getattr(spend, "capped", []))
+    return [
+        Signal("run_cost_usd", round(cost, 2), f"${cost:.2f} over {calls} model call(s)"),
+        Signal(
+            "within_budget",
+            0.0 if cost > RUN_USD else 1.0,
+            f"run cost ${cost:.2f}, over the ${RUN_USD:.2f} budget"
+            if cost > RUN_USD
+            else f"run cost ${cost:.2f}, within the ${RUN_USD:.2f} budget",
+        ),
+        Signal(
+            "tasks_capped",
+            len(capped),
+            f"{len(capped)} task(s) reached the model call budget ({', '.join(capped)})"
+            if capped
+            else "no task reached the model call budget",
+        ),
+    ]
+
+
 def run_signals(
     state: dict | None,
     report: str,
     *,
     delivered: bool | None = None,
     search_outage: str | None = None,
+    spend: object | None = None,
 ) -> list[Signal]:
     """Every signal for one finished run."""
     state = state or {}
@@ -318,6 +347,7 @@ def run_signals(
     return [
         *health_signals(files, state.get("messages"), delivered, search_outage=search_outage),
         *report_signals(report, coverage),
+        *spend_signals(spend),
     ]
 
 
@@ -334,6 +364,10 @@ ALERT_KEYS = (
 )
 # Counts that help explain an alert when they are above zero.
 _CONTEXT_KEYS = ("search_failures", "subagent_failures")
+# Spend worth a person's look, but no reason to hold the report back: the report
+# is fine, the cost is what went wrong. So these alert without holding the week.
+_SPEND_KEY = "within_budget"
+_SPEND_CONTEXT_KEYS = ("tasks_capped",)
 
 
 def alert_reason(signals: list[Signal]) -> str | None:
@@ -360,11 +394,38 @@ def alert_reason(signals: list[Signal]) -> str | None:
     return "\n".join(lines)
 
 
-def alert_text(signals: list[Signal], today: date | None = None) -> str | None:
-    """A short Slack message when the run needs a person to look, else None."""
-    reason = alert_reason(signals)
-    if reason is None:
+def spend_reason(signals: list[Signal]) -> str | None:
+    """Plain lines when the run went over its cost budget, else None."""
+    by_key = {s["key"]: s for s in signals}
+    over = by_key.get(_SPEND_KEY)
+    if over is None or over["score"] >= 1.0:
         return None
+    return "\n".join(
+        [
+            f"• {over['comment']}",
+            *(
+                f"• {by_key[k]['comment']}"
+                for k in _SPEND_CONTEXT_KEYS
+                if k in by_key and by_key[k]["score"] > 0
+            ),
+        ]
+    )
+
+
+def alert_text(signals: list[Signal], today: date | None = None) -> str | None:
+    """A short Slack message when the run needs a person to look, else None.
+
+    Two reasons to look: something on ``ALERT_KEYS`` failed (the week is held
+    back), or the run went over its cost budget (the report still publishes).
+    """
+    reason = alert_reason(signals)
+    spend = spend_reason(signals)
+    if reason is None and spend is None:
+        return None
+    if reason is None:
+        reason = "This week's run went over its cost budget.\n" + spend
+    elif spend is not None:
+        reason = f"{reason}\n{spend}"
     return "\n".join(
         [
             f"*Throughline run alert · {(today or date.today()).isoformat()}*",
@@ -396,6 +457,7 @@ def record(
     *,
     delivered: bool | None = None,
     search_outage: str | None = None,
+    spend: object | None = None,
 ) -> list[Signal]:
     """Score the run and attach the scores to its trace. Never raises.
 
@@ -404,7 +466,9 @@ def record(
     and a deployed run are both readable from their logs.
     """
     try:
-        signals = run_signals(state, report, delivered=delivered, search_outage=search_outage)
+        signals = run_signals(
+            state, report, delivered=delivered, search_outage=search_outage, spend=spend
+        )
     except Exception as exc:  # noqa: BLE001 - monitoring must not cost the report
         logger.warning("scoring failed: %s", exc)
         print(f"[monitoring] scoring failed: {type(exc).__name__}: {exc}", flush=True)

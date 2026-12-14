@@ -106,6 +106,16 @@ scan_seeds = [
 # review: when to pause the finished report for a human before publishing.
 # The report is auto-approved on a clean week; a human is only asked to review
 # when one of these risk signals shows up in the drafted report. Tune freely.
+# budget: cost controls (see src/throughline/budget.py).
+# task_model_calls: model calls one subagent task may make with tools before it
+# must answer from what it has found. Normal tasks make at most 97; the runaway
+# ones that drove the expensive runs made 105 to 800.
+# run_usd: when a run's model calls cost more than this, the end-of-run alert
+# says so. Normal runs cost $3 to $9.30. The report is still published.
+[budget]
+task_model_calls = 100
+run_usd = 15.0
+
 # site_ratings: each new site a search returns is rated once by kind (official,
 # news, analysis, reference, aggregator, social, marketing) and the rating is kept
 # across weeks. A CORROBORATED claim needs two different sites, at least one not
