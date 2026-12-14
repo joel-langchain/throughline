@@ -40,6 +40,26 @@ deny_paths = [
   "paid-post",
 ]
 
+# exclude: pages that are not sources at all: the search provider's own pages
+# (tavily.com/knowledge), profiles, and social posts. In the five weeks to
+# 14 Dec they were 445 of 1,650 search results (27%). Dropped after the search,
+# together with deny, so researchers never read them. Not sent to the search as
+# excluded domains: Tavily removes those results without filling the slots, and
+# in a test (14 Dec, 22 searches) that cut usable results from 121 to 92.
+# Subdomains are covered.
+exclude = [
+  "tavily.com",
+  "linkedin.com",
+  "facebook.com",
+  "instagram.com",
+  "x.com",
+  "twitter.com",
+  "threads.com",
+  "threads.net",
+  "youtube.com",
+  "reddit.com",
+]
+
 # allow: reputable, independent sources. Tagged "[reputable]" so the model gets a
 # deterministic quality signal instead of guessing. Subdomains are covered too.
 allow = [

@@ -75,7 +75,9 @@ flowchart TD
 
 1. **Reputable, independent sources only** — researchers and analysts, not vendor
    blogs. Company posts are treated as claims, not facts. Known press-release /
-   wire domains are dropped before a researcher ever sees them (`sources.toml`).
+   wire domains and non-sources (social posts, profiles, the search provider's
+   own pages) are dropped from search results before a researcher ever sees
+   them (`sources.toml`).
 2. **No reworded press releases** — if a topic's only substance is a reworded
    announcement, the researcher returns `SKIP` and it doesn't go in the report.
 
@@ -440,14 +442,16 @@ _Done:_
 - [x] Track storylines week-over-week (what changed, what's new)
 - [x] Topic-level cross-week dedup _(source-level still to come)_
 - [x] Config-driven source allow/deny lists & scan seeds (`sources.toml`)
+- [x] Non-sources dropped from search results — social posts, profiles, and the
+  search provider's own pages (27% of results in the five weeks to 14 Dec) never
+  reach a researcher. Sending them to the search as excluded domains was tested
+  and left out: the provider does not fill the freed slots, so usable results
+  fell from 121 to 92 over 22 searches
 
 _Next:_
 
 - [ ] Configurable scan seeds and topic count
 - [ ] More reliable topic selection — consistently surface the week's biggest stories
-- [ ] Drop non-sources at search time. Pass the deny list (search providers' own
-  pages, social posts) to the search as excluded domains, so results go on usable
-  sources. In one recent run only 12% of results came from listed sites
 
 ### Loop 2 · Verification
 
