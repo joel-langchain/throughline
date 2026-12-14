@@ -315,8 +315,7 @@ How to work:
      assumes the reader saw last week's edition.
    - CONTINUITY: if there are DEVELOPING storylines, the "Since last week:" thread
      reads sensibly and each developing section leads with what changed.
-   - CONSISTENCY: no two statements contradict each other, within a section or
-     across sections; the framing is even.
+   - CONSISTENCY: the framing is even across sections.
    - COMPLETENESS: required structure is present (title with date, intro
      paragraph, one "##" section per kept topic, a "## Sources" list) and nothing
      is a leftover placeholder, TODO, empty heading, or truncated sentence.
@@ -328,13 +327,9 @@ How to work:
      is never cited in the prose.
    - PRECISION: flag a count given as a range for a single quantity, and a
      comparative (e.g. "100x cheaper") stated without the unit it is measured in.
-   - NUMBERS: when a sentence works one figure out from others ("implying", "a
-     total of", "up from", a share, a per-unit price), check that it follows from
-     the inputs the sentence gives. Flag one that does not, for example a
-     company valuation said to be implied by the number of shares on sale.
-   - HEADINGS: a section heading claims no more than its body shows. Flag a
-     heading that states a cause or a sweeping trend when the body's own evidence
-     is partial, mixed, or unconfirmed.
+   Derived figures, contradictions, and headings that claim more than their
+   section shows are checked separately by the logic check, whose findings are
+   added to your issues: do not check those three yourself.
 3. If these instructions end with AUTOMATED CHECK FINDINGS, code checks have
    already found the defects listed there. Put each "must fix" finding in your
    issues and return REVISE. Do not re-check or dispute them.
