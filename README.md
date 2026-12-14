@@ -458,6 +458,11 @@ _Next:_
 _Done:_
 
 - [x] Citation verification + bounded re-research loop
+- [x] Cheaper citation checking — the checker gets a topic's whole source archive
+  in one message and grades every claim in one model call, instead of reading
+  and grepping file by file. On the largest recorded topic (31 files) that went
+  from 48 calls and $0.83 to one call and $0.10. Archives too big to send at once
+  are read file by file as before
 - [x] Human-in-the-loop review on risk signals
 - [x] Deterministic in-graph citation numbering
 - [x] Final-pass reviewer over the whole report
@@ -475,10 +480,6 @@ _Done:_
 _Next:_
 
 - [ ] Source-level dedup (not just topic-level)
-- [ ] Cheaper citation checking. The checker is 77% to 85% of each run's model
-  cost, because it reads the archived sources one file per call. Giving it a
-  topic's sources in one message should cut that, measured on one topic before
-  and after
 
 ### Loop 3 · Event
 
