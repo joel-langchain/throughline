@@ -112,15 +112,20 @@ allow = [
 
 # scan_seeds: broad, deliberately generic queries used only for discovery and
 # clustering. Kept generic so topics emerge from the week's writing, not a fixed
-# editorial list.
+# editorial list. Each seed names an area (models, research, agents, regulation,
+# infrastructure, companies) and is phrased as news. Plain topic phrases such as
+# "artificial intelligence" returned glossaries and company pages: on two live
+# scans on 14 Dec 2026, 45% and 52% of items were news or analysis from that
+# week, against 95% and 90% for these seeds, at the same scan size (22 to 25
+# items).
 scan_seeds = [
-  "artificial intelligence",
-  "large language models",
-  "AI model release",
-  "AI research paper",
-  "AI agents",
-  "AI policy regulation",
-  "AI infrastructure compute",
+  "AI news this week",
+  "new AI model announced",
+  "AI research study finds",
+  "AI agents news",
+  "AI regulation news",
+  "AI data center investment news",
+  "AI company news",
 ]
 
 # review: when to pause the finished report for a human before publishing.
