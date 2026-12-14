@@ -493,6 +493,12 @@ _Done:_
   It was the share on the short allow list, which scored 0.09 to 0.28 on runs
   where 88-95% of cited sites were news, analysis, official, or listed
 
+_Next:_
+
+- [ ] Site ratings as reviewed knowledge. A changed rating is proposed as a pull
+  request on `sources.toml` for a person to approve, instead of being written
+  straight to the Store
+
 ### Loop 3 · Event
 
 _Done:_
@@ -523,6 +529,12 @@ _Done:_
 
 _Next:_
 
+- [ ] Weekday scan. A short search-only run each weekday adds the day's stories
+  to a list the Monday run starts from, so the weekly scan is not one snapshot.
+  The Monday report does not change
+- [ ] Run on LangSmith Managed Agents. Port the editor and subagents to the
+  managed agent format (instructions, skills, schedule, Slack channel) and run it
+  beside the current deployment before switching
 - [ ] Email digest
 - [ ] LinkedIn posting via MCP (draft → review → post)
 - [ ] Dashboard on a custom domain, so its address stays the same if the repo moves
@@ -551,6 +563,8 @@ _Next:_
 - [ ] Reader feedback. Readers rate each report on the dashboard and suggest
   corrections. Ratings land on that week's trace beside the automatic scores, which
   shows whether the two agree
+- [ ] LangSmith Engine on the weekly traces. Engine looks for repeated failures
+  across runs and proposes fixes, which must pass the golden set before they merge
 - [ ] Trend alerts. Alert when a score drifts over several weeks (source quality
   falling, cost rising), not only when a single run fails
 - [ ] Reuse via assistants — others configure their own Throughline (topics,
