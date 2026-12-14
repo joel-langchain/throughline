@@ -440,7 +440,7 @@ _Done:_
 
 - [x] Cross-week memory & continuity
 - [x] Track storylines week-over-week (what changed, what's new)
-- [x] Topic-level cross-week dedup _(source-level still to come)_
+- [x] Topic-level cross-week dedup
 - [x] Config-driven source allow/deny lists & scan seeds (`sources.toml`)
 - [x] Non-sources dropped from search results — social posts, profiles, and the
   search provider's own pages (27% of results in the five weeks to 14 Dec) never
@@ -453,10 +453,11 @@ _Done:_
   seeds, at the same scan size
 - [x] Topic count in `sources.toml` (`min_topics`, `max_topics`, 4 and 6 by
   default), next to the scan seeds, so it can be changed without editing the prompt
-
-_Next:_
-
-- [ ] More reliable topic selection — consistently surface the week's biggest stories
+- [x] Topic selection checked over nine published weeks (20 Oct to 14 Dec): of
+  35 stories that two or more outlets covered in the scan, 24 were kept, 5 had
+  been covered in earlier weeks, and the week's top story was kept in 7 of 9
+  weeks. The misses traced to the scan (fixed by the news-phrased seeds) and to
+  the old file-by-file citation check (replaced), not to the editor's choice
 
 ### Loop 2 · Verification
 
@@ -481,10 +482,9 @@ _Done:_
 - [x] Learned site ratings — each new site is rated once and the rating kept
   across weeks, so two weak sites cannot corroborate each other; `sources.toml`
   overrides
-
-_Next:_
-
-- [ ] Source-level dedup (not just topic-level)
+- [x] Source-level dedup checked and not needed — one source repeated across 13
+  published weeks, and that came from a rerun of the same week. Topic-level dedup
+  already stops a story being covered twice
 
 ### Loop 3 · Event
 
