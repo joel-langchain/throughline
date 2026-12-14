@@ -114,6 +114,14 @@ then each kept topic is checked before it can reach the report:
   unsupported claim sends a topic back, as before, and code derives that verdict
   from the grades. Reliability is judged per claim rather than by a list of
   trusted sites, and each run records the share of claims that held up.
+- **Learned site ratings** — every new site a search returns is rated once by
+  kind (official, news, analysis, reference, aggregator, social, marketing) in
+  the background while researchers work, and the rating is kept across weeks in
+  the LangGraph store. A `CORROBORATED` claim needs two different sites, at least
+  one not an aggregator, social, or marketing site; otherwise it becomes
+  `SINGLE_SOURCE` and is left out. `sources.toml` overrides the ratings, and a
+  site with no rating yet gets the benefit of the doubt. At most 300 new sites
+  are rated per run.
 - **Evidence captured in code, not by asking** — the archive the verifier reads
   is written by a middleware, one file per search, exactly as the search tool
   returned it. Asking the researcher to paste its sources verbatim did not hold:
@@ -448,14 +456,13 @@ _Done:_
 - [x] Corroboration per claim — a claim reaches the report only with a primary
   source or two independent ones; single-source claims are left out with no
   extra research
+- [x] Learned site ratings — each new site is rated once and the rating kept
+  across weeks, so two weak sites cannot corroborate each other; `sources.toml`
+  overrides
 
 _Next:_
 
 - [ ] Source-level dedup (not just topic-level)
-- [ ] Learned site ratings — rate each new site once (primary, original
-  reporting, analysis, aggregator, content farm) and keep the rating across
-  weeks, so two weak sites cannot corroborate each other; `sources.toml` becomes
-  the override list
 - [ ] Cheaper citation checking. The checker is 77% to 85% of each run's model
   cost, because it reads the archived sources one file per call. Giving it a
   topic's sources in one message should cut that, measured on one topic before

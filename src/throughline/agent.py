@@ -50,7 +50,7 @@ from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.types import Command
 
-from throughline import logic_check
+from throughline import logic_check, site_ratings
 from throughline.citations import renumber as renumber_citations
 from throughline.config import (
     MAX_VERIFY_RETRIES,
@@ -728,6 +728,87 @@ class LogicCheckMiddleware(AgentMiddleware):
 logic_check_middleware = LogicCheckMiddleware()
 
 
+# --- site ratings -------------------------------------------------------------
+# Every new site a search returns is rated in the background (see
+# site_ratings.py). When a verifier returns, its CORROBORATED claims are checked
+# against those ratings: two weak sites, or two pages of one site, do not
+# corroborate a claim, so it becomes SINGLE_SOURCE and is left out of the report.
+
+
+def _is_verify_call(request: ToolCallRequest) -> bool:
+    tool_call = request.tool_call
+    if tool_call.get("name") != "task":
+        return False
+    return tool_call.get("args", {}).get("subagent_type") == citation_verifier["name"]
+
+
+def _downgrade_message(message: object) -> object:
+    """A verifier ToolMessage with weak corroboration downgraded, or it unchanged."""
+    if not isinstance(message, ToolMessage) or message.status == "error":
+        return message
+    try:
+        result = VerificationResult.model_validate_json(message.content)
+    except (ValueError, TypeError):
+        return message
+    found = result.model_dump()
+    changed = site_ratings.downgrade(found)
+    if not changed:
+        return message
+    print(f"[site-ratings] {changed} claim(s) in '{result.topic}' downgraded to SINGLE_SOURCE")
+    content = VerificationResult.model_validate(found).model_dump_json()
+    return message.model_copy(update={"content": content})
+
+
+def downgrade_weak_corroboration(result: object) -> object:
+    """The verifier's tool result with weakly corroborated claims downgraded."""
+    if isinstance(result, Command) and isinstance(result.update, dict):
+        messages = result.update.get("messages") or []
+        merged = [_downgrade_message(m) for m in messages]
+        return dataclasses.replace(result, update={**result.update, "messages": merged})
+    return _downgrade_message(result)
+
+
+class SiteRatingsMiddleware(AgentMiddleware):
+    """Load kept ratings, apply them to each verifier result, keep the new ones."""
+
+    def before_agent(self, state, runtime):
+        site_ratings.start_run(site_ratings.load(runtime.store))
+        return None
+
+    async def abefore_agent(self, state, runtime):
+        site_ratings.start_run(await site_ratings.aload(runtime.store))
+        return None
+
+    def wrap_tool_call(self, request, handler):
+        if not _is_verify_call(request):
+            return handler(request)
+        result = handler(request)
+        site_ratings.settle()
+        return downgrade_weak_corroboration(result)
+
+    async def awrap_tool_call(self, request, handler):
+        if not _is_verify_call(request):
+            return await handler(request)
+        result = await handler(request)
+        await site_ratings.asettle()
+        return downgrade_weak_corroboration(result)
+
+    def after_agent(self, state, runtime):
+        added = site_ratings.save(runtime.store)
+        if added:
+            print(f"[site-ratings] kept {added} new site rating(s)")
+        return None
+
+    async def aafter_agent(self, state, runtime):
+        added = await site_ratings.asave(runtime.store)
+        if added:
+            print(f"[site-ratings] kept {added} new site rating(s)")
+        return None
+
+
+site_ratings_middleware = SiteRatingsMiddleware()
+
+
 # --- Human review before the report is finalised ---------------------------
 
 # The report is written with the built-in write_file tool. Only the single write
@@ -940,6 +1021,8 @@ def build_agent(checkpointer=None, *, persistent_memory=False, review=True):
             todays_date_middleware,
             # Outside the guard, so a retried review is checked once.
             logic_check_middleware,
+            # Outside the guard too, so only the verifier's final result is checked.
+            site_ratings_middleware,
             task_failure_guard,
             renumber_citations_middleware,
         ],

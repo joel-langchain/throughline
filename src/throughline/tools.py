@@ -29,6 +29,7 @@ from requests.adapters import HTTPAdapter, Retry
 from tavily import TavilyClient
 from tavily.errors import ForbiddenError, InvalidAPIKeyError, MissingAPIKeyError
 
+from throughline import site_ratings
 from throughline.config import (
     PRESS_RELEASE_DOMAINS as _PRESS_RELEASE_DOMAINS,
 )
@@ -256,4 +257,7 @@ def internet_search(query: str, research_folder: str = "", max_results: int = 8)
         )
         kept.append(item)
     res["results"] = kept
+    # Rate the sites nobody has rated yet, in the background, so the ratings are
+    # ready by the time the verifier needs them.
+    site_ratings.observe(kept)
     return res

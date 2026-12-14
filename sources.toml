@@ -106,6 +106,25 @@ scan_seeds = [
 # review: when to pause the finished report for a human before publishing.
 # The report is auto-approved on a clean week; a human is only asked to review
 # when one of these risk signals shows up in the drafted report. Tune freely.
+# site_ratings: each new site a search returns is rated once by kind (official,
+# news, analysis, reference, aggregator, social, marketing) and the rating is kept
+# across weeks. A CORROBORATED claim needs two different sites, at least one not
+# an aggregator, social, or marketing site. An allow-list domain is never weak.
+[site_ratings]
+# Cost cap: the most new sites rated in one run. Sites past it wait a week.
+max_new_per_run = 300
+
+# kinds: pin a site's kind by hand. Wins over the model's rating.
+[site_ratings.kinds]
+"linkedin.com" = "social"
+"x.com" = "social"
+"twitter.com" = "social"
+"facebook.com" = "social"
+"instagram.com" = "social"
+"reddit.com" = "social"
+"youtube.com" = "social"
+"medium.com" = "social"
+
 [review]
 # Sensitive domains where an editorial human should always take a look, however
 # well-sourced the story is (dual-use, security, safety, integrity risks).
