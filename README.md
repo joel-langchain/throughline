@@ -356,6 +356,7 @@ published unreviewed.
 ```
 SITE_GITHUB_TOKEN=github_pat_...   # fine-grained, Contents read/write on this repo only
 SITE_REPO=owner/throughline
+# SITE_URL=https://news.example.com/   # only if the dashboard is not at owner.github.io/repo
 ```
 
 A run publishes before its own trace has ended, so its cost and run time come
@@ -365,7 +366,9 @@ later. The [fill-costs](.github/workflows/fill-costs.yml) workflow adds them at
 run.
 
 **Deliver to Slack** (optional). Add these as deployment secrets and each finished
-run posts a summary to the channel with the full report in its thread:
+run posts a summary to the channel with the full report in its thread, and
+a plain-text teaser (title, first sentence, headlines, dashboard link) as the
+thread's last reply, ready to paste into a post:
 
 ```
 SLACK_BOT_TOKEN=xoxb-...
@@ -510,10 +513,13 @@ _Done:_
 - [x] Cost controls — a model call budget per subagent task, which ends the tool
   loops that drove the expensive runs, and an alert when a run costs more than
   $15
+- [x] Social teaser — a plain-text post built in code from the report's title,
+  first sentence, and headlines, with a link to the dashboard. It is the last
+  reply in the Slack thread and is saved with the week's run data. No model call
 
 _Next:_
 
-- [ ] More output formats (social teaser, email digest)
+- [ ] Email digest
 - [ ] LinkedIn posting via MCP (draft → review → post)
 - [ ] Dashboard on a custom domain, so its address stays the same if the repo moves
 

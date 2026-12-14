@@ -3,8 +3,8 @@
 The dashboard is a static site on the repo's ``site`` branch, served by GitHub
 Pages. It is read-only by construction: visitors read files the weekly run wrote,
 and nothing on the page can start a run. This module is the only writer. After a
-run it adds ``data/runs/<date>.json`` (the report, its topics, and the run's
-scores) and updates ``data/index.json`` (one summary line per week).
+run it adds ``data/runs/<date>.json`` (the report, a plain-text teaser to
+share, its topics, and the run's scores) and updates ``data/index.json`` (one summary line per week).
 
 A run whose alert fired is not published. It is recorded as held, with the reason
 and no report, so a broken or doubtful week never goes public unreviewed and a
@@ -36,6 +36,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+
+from throughline.teaser import site_url, teaser
 
 logger = logging.getLogger("throughline.publish")
 
@@ -92,12 +94,13 @@ def run_record(
         "cost_by_stage": None,
         "duration_minutes": None,
         "report": report if held_reason is None else None,
+        "teaser": teaser(report, site_url(), day) if held_reason is None else None,
     }
 
 
 def summary(record: dict) -> dict:
-    """The index line for a week: everything except the report text."""
-    return {k: v for k, v in record.items() if k != "report"}
+    """The index line for a week: everything except the report and teaser text."""
+    return {k: v for k, v in record.items() if k not in ("report", "teaser")}
 
 
 def merge_index(index: dict | None, record: dict) -> dict:
