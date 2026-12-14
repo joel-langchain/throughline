@@ -10,6 +10,12 @@
 # hard cap on the verify -> re-research -> re-verify loop.
 max_verify_retries = 2
 
+# min_topics / max_topics: how many topics the editor picks from the week's scan.
+# Each kept topic costs one researcher and at least one citation check, so a
+# higher max makes runs longer and dearer.
+min_topics = 4
+max_topics = 6
+
 # deny: press-release / wire domains. Almost always reworded marketing, so they
 # are dropped before any researcher sees them. Subdomains are covered too.
 deny = [

@@ -451,10 +451,11 @@ _Done:_
   regulation"). The old topic phrases returned glossaries and company pages:
   about half the scan was news from that week, against 90-95% with the new
   seeds, at the same scan size
+- [x] Topic count in `sources.toml` (`min_topics`, `max_topics`, 4 and 6 by
+  default), next to the scan seeds, so it can be changed without editing the prompt
 
 _Next:_
 
-- [ ] Configurable scan seeds and topic count
 - [ ] More reliable topic selection — consistently surface the week's biggest stories
 
 ### Loop 2 · Verification

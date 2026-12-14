@@ -53,8 +53,10 @@ from langgraph.types import Command
 from throughline import budget, logic_check, site_ratings
 from throughline.citations import renumber as renumber_citations
 from throughline.config import (
+    MAX_TOPICS,
     MAX_VERIFY_RETRIES,
     MIN_SOURCES,
+    MIN_TOPICS,
     PRESS_RELEASE_DOMAINS,
     SENSITIVE_TERMS,
     UNCERTAINTY_MARKERS,
@@ -412,7 +414,7 @@ Work in this order:
    (Call it a second time with an `extra_query` only if the picture is thin.)
    If it answers STOP because search is unavailable, end the run there: do not
    delegate research, write a report, or update memory.
-3. CLUSTER what you see into 4-6 topics that EMERGE from the writing — the
+3. CLUSTER what you see into <<TOPIC_RANGE>> topics that EMERGE from the writing — the
    themes people are actually discussing, not a fixed list you decided in
    advance. Give each a short, specific name. Then, using your memory from step
    1, tag each topic:
@@ -551,6 +553,9 @@ Keep your own context on coordination and synthesis, not raw search text."""
 # the model to decide — the stop condition for loop 2 lives outside the agent's
 # own judgement.
 EDITOR_PROMPT = EDITOR_PROMPT.replace("<<MAX_VERIFY_RETRIES>>", str(MAX_VERIFY_RETRIES))
+EDITOR_PROMPT = EDITOR_PROMPT.replace(
+    "<<TOPIC_RANGE>>", str(MIN_TOPICS) if MIN_TOPICS == MAX_TOPICS else f"{MIN_TOPICS}-{MAX_TOPICS}"
+)
 
 editor_permissions = [
     # The editor curates persistent memory; researchers must not touch it.
