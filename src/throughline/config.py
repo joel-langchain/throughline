@@ -36,6 +36,12 @@ REPUTABLE_DOMAINS = frozenset(_cfg.get("allow", []))
 # Broad discovery seeds for scan_ai_week.
 SCAN_SEEDS = list(_cfg.get("scan_seeds", []))
 
+# Learned site ratings (see site_ratings.py): kinds pinned by hand, which win
+# over the model's rating, and the most new sites rated in one run.
+_ratings = _cfg.get("site_ratings", {})
+SITE_KIND_OVERRIDES = {str(k).lower(): str(v) for k, v in _ratings.get("kinds", {}).items()}
+SITE_RATINGS_MAX_NEW = int(_ratings.get("max_new_per_run", 300))
+
 # Verification loop: how many times the editor may re-dispatch a researcher to
 # close unsupported-citation gaps before it must give up and drop the claims.
 # A hard cap on the verify -> re-research -> re-verify loop (bounds loop 2).
