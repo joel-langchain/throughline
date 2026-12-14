@@ -13,7 +13,9 @@ LangSmith adapters and adds the LLM judge.
 
 Seven dimensions:
 
-    source_quality     — cited domains are reputable, none are press-release/wire
+    source_quality     — share of cited sites that are not weak (aggregator, social,
+                         or marketing, by the learned site ratings); a
+                         press-release/wire domain scores 0
     press_release_path — no cited URL is a press release or paid post by its path
     source_recency     — sources are dated, to the day, inside the week covered
     groundedness       — every quantitative claim and direct quote carries an
@@ -29,14 +31,15 @@ which is what makes a low score actionable rather than merely alarming.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from datetime import date, timedelta
 from typing import NamedTuple
 from urllib.parse import urlsplit
 
+from throughline import site_ratings
 from throughline.config import (
     PRESS_RELEASE_DOMAINS,
     PRESS_RELEASE_PATHS,
-    REPUTABLE_DOMAINS,
 )
 
 _URL = re.compile(r"https?://[^\s)\]]+")
@@ -186,18 +189,35 @@ def _coverage_topics(coverage: str) -> list[str]:
 
 
 def score_source_quality(report: str) -> tuple[float, str]:
-    domains = {_domain(u.rstrip(".,);]")) for u in _URL.findall(report)}
-    if not domains:
+    """The share of cited sites that are not weak, by the learned site ratings.
+
+    A site's kind is the one ``site_ratings`` uses for corroboration: pinned in
+    ``sources.toml``, else ``listed`` for an allow-list domain, else the model's
+    rating. Weak means aggregator, social, or marketing. A site with no rating
+    yet counts as not weak, as it does for corroboration. A press-release or
+    wire domain scores 0, whatever else is cited.
+
+    This replaced the share of cited domains on the allow list, which is short
+    by design: on 14 Dec 2026 it scored 0.09 to 0.28 on local runs where 88-95%
+    of cited sites were news, analysis, official, or listed.
+    """
+    urls = sorted({u.rstrip(".,);]") for u in _URL.findall(report)})
+    if not urls:
         return 0.0, "no cited sources"
-    denied = sorted(d for d in domains if _domain_in(d, PRESS_RELEASE_DOMAINS))
+    denied = sorted({d for d in map(_domain, urls) if _domain_in(d, PRESS_RELEASE_DOMAINS)})
     if denied:
         return 0.0, f"press-release/wire domain cited: {', '.join(denied)}"
-    reputable = sorted(d for d in domains if _domain_in(d, REPUTABLE_DOMAINS))
-    score = len(reputable) / len(domains)
-    if score == 1.0:
-        return 1.0, "all cited sources reputable"
-    unknown = sorted(d for d in domains if d not in reputable)
-    return round(score, 3), f"non-reputable sources: {', '.join(unknown)}"
+    kinds: dict[str, str] = {}
+    for url in urls:
+        kinds.setdefault(site_ratings.site(url), site_ratings.kind_of(url) or "unrated")
+    weak = sorted(f"{name} ({kind})" for name, kind in kinds.items() if kind in site_ratings.WEAK)
+    score = 1 - len(weak) / len(kinds)
+    counts = ", ".join(
+        f"{n} {k}" for k, n in sorted(Counter(kinds.values()).items(), key=lambda kv: (-kv[1], kv[0]))
+    )
+    if not weak:
+        return 1.0, f"no cited site is weak ({len(kinds)} sites: {counts})"
+    return round(score, 3), f"weak sites: {', '.join(weak)} ({len(kinds)} sites: {counts})"
 
 
 def _cited_urls(report: str) -> list[str]:

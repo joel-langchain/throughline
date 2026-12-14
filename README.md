@@ -488,6 +488,10 @@ _Done:_
 - [x] Source-level dedup checked and not needed — one source repeated across 13
   published weeks, and that came from a rerun of the same week. Topic-level dedup
   already stops a story being covered twice
+- [x] Source quality scored by the learned site ratings — the share of cited
+  sites that are not weak (aggregator, social, marketing), naming the weak ones.
+  It was the share on the short allow list, which scored 0.09 to 0.28 on runs
+  where 88-95% of cited sites were news, analysis, official, or listed
 
 ### Loop 3 · Event
 
