@@ -161,6 +161,7 @@ def fake_judge(monkeypatch):
         logic_check, "_judge_factory", lambda call: FakeJudge(call, **settings)
     )
     monkeypatch.setattr(logic_check, "_pending", {})
+    monkeypatch.setattr(logic_check, "_latest", "")
     return settings
 
 
@@ -461,3 +462,86 @@ def test_a_write_after_a_readable_review_starts_no_check(fake_judge) -> None:
     request.state = {"messages": [_review_call("r0"), _review_reply("r0")]}
     logic_check_middleware.wrap_tool_call(request, _written)
     assert logic_check._pending == {}
+
+
+# --- edge cases from review ----------------------------------------------------
+
+
+def test_a_sentence_can_start_with_a_lowercase_name() -> None:
+    # Joined to the cited sentence before it, the uncited one would be hidden
+    # from the summary call.
+    assert logic_check._sentences(
+        "Open models now lead on cost [2]. xAI is falling further behind."
+    ) == ["Open models now lead on cost [2].", "xAI is falling further behind."]
+    assert logic_check._sentences("It costs 4 dollars. iPhone sales rose.") == [
+        "It costs 4 dollars.",
+        "iPhone sales rose.",
+    ]
+
+
+def test_a_summary_paired_with_an_uncited_sentence_is_not_a_finding() -> None:
+    def paired(cited: str) -> Summaries:
+        return Summaries(
+            items=[SummaryCheck(number=1, rates="x", cited=cited, why="y", conflict=True)]
+        )
+
+    assert logic_check.findings_from(paired(CITED), REPORT)
+    assert not logic_check.findings_from(paired(SUMMARY), REPORT), "paired with itself"
+    assert not logic_check.findings_from(
+        paired("Analysts expect more labs to follow."), REPORT
+    ), "paired with another uncited sentence"
+
+
+def test_two_sections_with_one_heading_are_both_searched() -> None:
+    report = REPORT.replace(
+        "## Sources",
+        "## Open-Weight Models Win (developing)\nA second lab trails badly "
+        "[[https://example.com/c]].\n\n## Sources",
+    )
+    working = Headings(
+        items=[
+            HeadingCheck(
+                heading=f"{HEADING} (new)",
+                asserts="open-weight models win",
+                body_shows="mixed",
+                against="Analysts expect more labs to follow.",
+                supported=False,
+            )
+        ]
+    )
+    assert logic_check.findings_from(working, report), "the first section's quote is kept"
+
+
+def test_a_draft_superseded_while_it_waited_is_skipped(fake_judge) -> None:
+    fake_judge["delay"] = 0.3
+    drafts = [REPORT.replace("follow.", f"follow, draft {n}.") for n in range(4)]
+    pending = [logic_check.start(d) for d in drafts]
+    # Two workers: drafts 0 and 1 were already running; draft 2 waited and is
+    # older than draft 3 by the time a worker is free.
+    assert logic_check.collect(pending[2], timeout=2) == []
+    assert logic_check.collect(pending[3], timeout=2), "the newest draft is checked"
+
+
+def test_a_report_written_in_the_same_turn_as_the_review_is_checked(fake_judge) -> None:
+    from langchain_core.messages import AIMessage
+
+    write = {"name": "write_file", "args": {"file_path": REPORT_PATH, "content": REPORT}, "id": "w1"}
+    review = _review_request(files={})
+    review.state["messages"] = [AIMessage("", tool_calls=[write, review.tool_call])]
+    merged = _parsed(logic_check_middleware.wrap_tool_call(review, lambda _r: _review_result()))
+    assert merged.verdict == "REVISE"
+
+
+def test_a_later_run_on_the_same_thread_is_checked(fake_judge) -> None:
+    from langchain_core.messages import HumanMessage
+
+    request = _review_request()
+    request.state["messages"] = [
+        HumanMessage("Write this week's report."),
+        _review_call("r0"),
+        _review_reply("r0"),
+        HumanMessage("Write this week's report."),
+        _review_call("r1"),
+    ]
+    merged = _parsed(logic_check_middleware.wrap_tool_call(request, lambda _r: _review_result()))
+    assert merged.verdict == "REVISE"

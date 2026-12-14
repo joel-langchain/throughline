@@ -111,15 +111,23 @@ def stage_costs(task_runs: list[dict], llm_runs: list[dict]) -> dict[str, float]
     Each subagent runs inside an editor ``task`` call, so a model call belongs to
     the subagent whose task call is among its ancestors; anything else is the
     editor's own work (scanning, clustering, writing). Keys are the subagent
-    names, plus ``editor``.
+    names, plus ``editor``. The logic check runs under its own ``logic-check``
+    run, which may sit under the editor or under the reviewer's task call, so it
+    is matched first and counted as ``logic-check`` wherever it ran.
     """
     stage_of = {
-        str(t["id"]): (t.get("inputs") or {}).get("subagent_type") or "other" for t in task_runs
+        str(t["id"]): (
+            "logic-check"
+            if t.get("name") == "logic-check"
+            else (t.get("inputs") or {}).get("subagent_type") or "other"
+        )
+        for t in task_runs
     }
     totals: dict[str, float] = {}
     for call in llm_runs:
         ancestors = [str(p) for p in (call.get("parent_run_ids") or [])]
-        stage = next((stage_of[p] for p in ancestors if p in stage_of), "editor")
+        stages = [stage_of[p] for p in ancestors if p in stage_of]
+        stage = "logic-check" if "logic-check" in stages else next(iter(stages), "editor")
         totals[stage] = totals.get(stage, 0.0) + float(call.get("total_cost") or 0)
     return {stage: round(cost, 2) for stage, cost in totals.items()}
 
@@ -262,15 +270,16 @@ async def _fetch_traces(trace_ids: list[str], project_name: str) -> dict[str, tu
             stages = None
             if run.end_time is not None:
                 tasks = await client.traces.list_runs(
-                    trace_id, project_id=project_id, filter='eq(name, "task")',
-                    selects=["ID", "INPUTS"],
+                    trace_id, project_id=project_id,
+                    filter='or(eq(name, "task"), eq(name, "logic-check"))',
+                    selects=["ID", "NAME", "INPUTS"],
                 )
                 calls = await client.traces.list_runs(
                     trace_id, project_id=project_id, filter='eq(run_type, "llm")',
                     selects=["PARENT_RUN_IDS", "TOTAL_COST"],
                 )
                 stages = stage_costs(
-                    [{"id": t.id, "inputs": t.inputs} for t in tasks.items],
+                    [{"id": t.id, "name": t.name, "inputs": t.inputs} for t in tasks.items],
                     [{"parent_run_ids": c.parent_run_ids, "total_cost": c.total_cost}
                      for c in calls.items],
                 )

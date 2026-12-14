@@ -47,7 +47,7 @@ from langchain.agents.middleware import (
     dynamic_prompt,
 )
 from langchain.agents.middleware.types import ToolCallRequest
-from langchain_core.messages import ToolMessage
+from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.types import Command
 
 from throughline import logic_check
@@ -605,13 +605,23 @@ def _readable_review(message: object) -> FinalPassResult | None:
         return None
 
 
+def _this_run(state: dict | None) -> list:
+    """The messages since the last human message: this run's, on a reused thread."""
+    messages = list((state or {}).get("messages") or [])
+    for i in range(len(messages) - 1, -1, -1):
+        if isinstance(messages[i], HumanMessage):
+            return messages[i + 1 :]
+    return messages
+
+
 def _review_delivered(state: dict | None) -> bool:
-    """True once a final-pass review has come back with a readable result.
+    """True once a final-pass review in this run has come back with a readable result.
 
     Counting review calls instead would skip the check for good after a first
-    review that failed, so its findings would never reach the editor.
+    review that failed, so its findings would never reach the editor. Only this
+    run's messages count, so a later run on the same thread is checked too.
     """
-    messages = (state or {}).get("messages") or []
+    messages = _this_run(state)
     review_ids = {
         call.get("id")
         for message in messages
@@ -658,6 +668,25 @@ def merge_logic_findings(
     return _add_logic_findings(result, findings)
 
 
+def _report_for_review(request: ToolCallRequest) -> str:
+    """The report the reviewer will read.
+
+    Normally the report in state. When the editor wrote the report in the same
+    turn as it asked for the review, that write is not in state yet, so its
+    content is used instead.
+    """
+    call_id = request.tool_call.get("id")
+    for message in reversed((request.state or {}).get("messages") or []):
+        calls = getattr(message, "tool_calls", None) or []
+        if any(call.get("id") == call_id for call in calls):
+            for call in calls:
+                args = call.get("args", {})
+                if call.get("name") == "write_file" and args.get("file_path") == REPORT_PATH:
+                    return args.get("content") or ""
+            break
+    return _report_body((request.state or {}).get("files")) or ""
+
+
 def _write_succeeded(result: object) -> bool:
     return not (isinstance(result, ToolMessage) and result.status == "error")
 
@@ -677,9 +706,7 @@ class LogicCheckMiddleware(AgentMiddleware):
             return handler(request)
         # Joins the check started on the write, or starts one if the editor
         # changed the report with edit_file instead.
-        pending = logic_check.start(
-            _report_body((request.state or {}).get("files")) or ""
-        )
+        pending = logic_check.start(_report_for_review(request))
         result = handler(request)
         return merge_logic_findings(result, logic_check.collect(pending))
 
@@ -693,9 +720,7 @@ class LogicCheckMiddleware(AgentMiddleware):
             return result
         if not _is_review_call(request):
             return await handler(request)
-        pending = logic_check.start(
-            _report_body((request.state or {}).get("files")) or ""
-        )
+        pending = logic_check.start(_report_for_review(request))
         result = await handler(request)
         return merge_logic_findings(result, await logic_check.acollect(pending))
 

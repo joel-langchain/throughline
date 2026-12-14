@@ -44,6 +44,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from langchain_core.runnables.config import ContextThreadPoolExecutor
+from langsmith import traceable
 from pydantic import BaseModel, Field
 
 logger = logging.getLogger("throughline.logic_check")
@@ -73,8 +74,11 @@ _HEADING = re.compile(r"^##\s+(.+?)\s*$", re.MULTILINE)
 _TAG = re.compile(r"\s*\((?:new|developing)\)\s*$", re.IGNORECASE)
 _ELLIPSIS = re.compile(r"\.\.\.|…")
 # A sentence ends at . ! or ? (after any closing quote or bracket) before a
-# capital or a digit. Abbreviations that end in a full stop are rejoined.
-_SENTENCE_END = re.compile(r"(?<=[.!?])[\"'”’)]*\s+(?=[\"“(]?[A-Z0-9$])")
+# capital, a digit, or a name that starts lowercase and has a capital in it
+# (xAI, iPhone, eBay). Abbreviations that end in a full stop are rejoined.
+_SENTENCE_END = re.compile(
+    r"(?<=[.!?])[\"'”’)]*\s+(?=[\"“(]?(?:[A-Z0-9$]|[a-z]+[A-Z]))"
+)
 _ABBREVIATION = re.compile(
     r"\b(?:vs|e\.g|i\.e|etc|approx|Inc|Corp|Ltd|Co|No|Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr"
     r"|Rep|Reps|Sen|Sens|Gov|Gen|U\.S|U\.K|H\.R|S)\.$"
@@ -319,11 +323,18 @@ def _in_text(quote: str, folded_text: str) -> bool:
     return all(f in folded_text for f in fragments if len(f) >= _MIN_FRAGMENT)
 
 
-def _sections(text: str) -> dict[str, str]:
-    """Each section's body, keyed by its heading without the (new) tag, all folded."""
+def _sections(text: str) -> dict[str, list[str]]:
+    """Each section's body, keyed by its heading without the (new) tag, all folded.
+
+    A list per heading, because two sections can share a heading once their
+    (new) and (developing) tags are removed.
+    """
     parts = _HEADING.split(text)
+    sections: dict[str, list[str]] = {}
     # split() with one group gives [preamble, heading, body, heading, body, ...]
-    return {_fold(_TAG.sub("", h)): _fold(b) for h, b in zip(parts[1::2], parts[2::2])}
+    for heading, body in zip(parts[1::2], parts[2::2]):
+        sections.setdefault(_fold(_TAG.sub("", heading)), []).append(_fold(body))
+    return sections
 
 
 def _clean(quote: str) -> str:
@@ -390,11 +401,18 @@ def findings_from(working: Working, report: str) -> list[LogicFinding]:
     elif isinstance(working, Summaries | RepeatedSubjects):
         if isinstance(working, Summaries):
             uncited = uncited_sentences(report)
-            pairs = [
-                (uncited[i.number - 1], i.cited, i.why)
-                for i in working.items
-                if i.conflict and 0 < i.number <= len(uncited)
-            ]
+            folded_uncited = [_fold(u) for u in uncited]
+            pairs = []
+            for i in working.items:
+                if not (i.conflict and 0 < i.number <= len(uncited)):
+                    continue
+                # The other sentence must be a cited one. A judge that pairs the
+                # numbered sentence with itself or with another uncited sentence
+                # has not found the contradiction this call looks for.
+                if _fold(i.cited) and any(_fold(i.cited) in u for u in folded_uncited):
+                    dropped += 1
+                    continue
+                pairs.append((uncited[i.number - 1], i.cited, i.why))
         else:
             pairs = [(i.first, i.second, i.why) for i in working.items if i.conflict]
         for first, second, why in pairs:
@@ -411,8 +429,8 @@ def findings_from(working: Working, report: str) -> list[LogicFinding]:
             # A heading that names a topic claims nothing to overreach.
             if item.supported or _fold(item.asserts).rstrip(".") == "names a topic":
                 continue
-            body = sections.get(_fold(_TAG.sub("", item.heading.lstrip("# "))))
-            if body is not None and item.against and _in_text(item.against, body):
+            bodies = sections.get(_fold(_TAG.sub("", item.heading.lstrip("# "))), [])
+            if item.against and any(_in_text(item.against, body) for body in bodies):
                 detail = f'{item.body_shows} The section says "{_clean(item.against)}"'
                 found.append(LogicFinding("heading", item.heading.strip(), detail))
             else:
@@ -499,12 +517,28 @@ def score(findings: list[LogicFinding], kind: Kind) -> tuple[float, str]:
 # renumbering step does not start a second check on the same prose.
 _executor = ContextThreadPoolExecutor(max_workers=2, thread_name_prefix="logic-check")
 _pending: dict[str, Future] = {}
+_latest = ""  # the key of the newest draft started
 _lock = threading.Lock()
 _MAX_PENDING = 4
 
 
-def _run(report: str) -> list[LogicFinding] | None:
-    """The check, never raising: a failed call costs its own kind, not the review."""
+@traceable(name="logic-check", run_type="chain")
+def _run(report: str, key: str = "") -> list[LogicFinding] | None:
+    """The check, never raising: a failed call costs its own kind, not the review.
+
+    Traced as its own "logic-check" run, so the run's cost by stage can show it
+    apart from the editor that started it.
+    """
+    with _lock:
+        superseded = bool(key) and key != _latest
+        if superseded:
+            # Not cached, so the same draft written again is checked afresh.
+            _pending.pop(key, None)
+    if superseded:
+        # A newer draft was written while this one waited for a worker. Only the
+        # newest draft is reviewed, so this check would cost calls for nothing.
+        print("[logic-check] skipped, a newer draft was written", flush=True)
+        return None
     began = time.monotonic()
     calls = _submit(report, KINDS)
     found: list[LogicFinding] = []
@@ -528,11 +562,13 @@ def start(report: str) -> Future | None:
     """Start the check on a draft in the background, or join one already running."""
     if not report or not report.strip():
         return None
+    global _latest
     key = hashlib.sha256(_fold(judge_text(report)).encode()).hexdigest()
     with _lock:
+        _latest = key
         pending = _pending.get(key)
         if pending is None:
-            pending = _executor.submit(_run, report)
+            pending = _executor.submit(_run, report, key)
             _pending[key] = pending
             while len(_pending) > _MAX_PENDING:
                 _pending.pop(next(iter(_pending)))
