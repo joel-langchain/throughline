@@ -30,6 +30,7 @@
   --series-2: #EDA100;
   --series-3: #008300;
   --series-4: #6250D6;
+  --series-5: #EE7FAC;
   --none: #C4CCD6;
   --radius: 16px;
   --radius-sm: 10px;
@@ -62,6 +63,7 @@
     --series-2: #C98500;
     --series-3: #008300;
     --series-4: #9085E9;
+    --series-5: #E24D8B;
     --none: #3A4A62;
   }
 }
@@ -92,6 +94,7 @@
   --series-2: #C98500;
   --series-3: #008300;
   --series-4: #9085E9;
+  --series-5: #E24D8B;
   --none: #3A4A62;
 }
 

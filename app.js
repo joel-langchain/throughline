@@ -550,6 +550,7 @@ const STAGES = [
   ["editor", "Editing", "--series-2"],
   ["topic-researcher", "Research", "--series-3"],
   ["final-pass-reviewer", "Final review", "--series-4"],
+  ["logic-check", "Logic check", "--series-5"],
 ];
 
 function stageSplit(run) {
