@@ -59,6 +59,15 @@ RUN_USD = float(_budget.get("run_usd", 15.0))
 # A hard cap on the verify -> re-research -> re-verify loop (bounds loop 2).
 MAX_VERIFY_RETRIES = int(_cfg.get("max_verify_retries", 2))
 
+# How many topics the editor picks from the week's scan (a range, both ends
+# inclusive). Each kept topic costs a researcher and a citation check.
+MIN_TOPICS = int(_cfg.get("min_topics", 4))
+MAX_TOPICS = int(_cfg.get("max_topics", 6))
+if not 1 <= MIN_TOPICS <= MAX_TOPICS:
+    raise ValueError(
+        f"sources.toml: need 1 <= min_topics <= max_topics, got {MIN_TOPICS} and {MAX_TOPICS}"
+    )
+
 # Conditional human review: risk signals that force a human to approve the report
 # before it is published. A clean week (none of these) is auto-approved.
 _review = _cfg.get("review", {})
