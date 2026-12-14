@@ -215,6 +215,24 @@ def test_each_model_call_is_charged_to_the_subagent_that_made_it() -> None:
     }
 
 
+def test_the_logic_check_is_its_own_stage_wherever_it_ran() -> None:
+    # It starts under the editor's write, or under the reviewer's task call when
+    # the editor changed the report with edit_file.
+    tasks = [
+        {"id": "t-review", "name": "task", "inputs": {"subagent_type": "final-pass-reviewer"}},
+        {"id": "lc-1", "name": "logic-check", "inputs": {"report": "..."}},
+        {"id": "lc-2", "name": "logic-check", "inputs": {"report": "..."}},
+    ]
+    calls = [
+        {"parent_run_ids": ["root", "write", "lc-1"], "total_cost": 0.09},
+        {"parent_run_ids": ["root", "t-review", "lc-2"], "total_cost": 0.08},
+        {"parent_run_ids": ["root", "t-review"], "total_cost": 0.03},
+    ]
+    assert publish.stage_costs(tasks, calls) == {
+        "logic-check": 0.17, "final-pass-reviewer": 0.03,
+    }
+
+
 def test_the_split_is_filled_alongside_the_total() -> None:
     start = datetime(2026, 11, 9, 5, 0, tzinfo=UTC)
     done = SimpleNamespace(total_cost=8.52, start_time=start, end_time=start + timedelta(minutes=26))
@@ -301,8 +319,14 @@ def test_costs_are_read_with_the_trace_api(monkeypatch) -> None:
     api = _FakeTraceAPI(
         {"done": trace, "running": running},
         {"done": {
-            "task": [SimpleNamespace(id="t-check", inputs={"subagent_type": "citation-verifier"})],
+            "task": [
+                SimpleNamespace(
+                    id="t-check", name="task", inputs={"subagent_type": "citation-verifier"}
+                ),
+                SimpleNamespace(id="lc", name="logic-check", inputs={"report": "..."}),
+            ],
             "llm": [SimpleNamespace(parent_run_ids=["root", "t-check"], total_cost=7.13),
+                    SimpleNamespace(parent_run_ids=["root", "write", "lc"], total_cost=0.09),
                     SimpleNamespace(parent_run_ids=["root"], total_cost=1.39)],
         }},
     )
@@ -313,7 +337,7 @@ def test_costs_are_read_with_the_trace_api(monkeypatch) -> None:
     assert set(found) == {"done", "running"}, "a trace that can't be found is skipped"
     run, stages = found["done"]
     assert run.total_cost == 8.52394955
-    assert stages == {"citation-verifier": 7.13, "editor": 1.39}
+    assert stages == {"citation-verifier": 7.13, "logic-check": 0.09, "editor": 1.39}
     assert found["running"][1] is None, "no split while the run is still going"
     assert api.listed == ["done", "done"]
 
