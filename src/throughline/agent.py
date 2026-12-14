@@ -543,9 +543,9 @@ Work in this order:
       {"week": "<date>", "topics": [
         {"topic": "<name>", "status": "NEW|DEVELOPING",
          "synopsis": "<one line>", "sources": ["<url>", ...]}, ...]}
-10. End your reply with a SHORT plain-text teaser (2-3 sentences) suitable for a
-   social post, plus a note of how many topics you kept vs dropped, how many were
-   NEW vs DEVELOPING, how many had citations flagged by the verifier, and why.
+10. End your reply with a short note of how many topics you kept vs dropped, how
+   many were NEW vs DEVELOPING, how many had citations flagged by the verifier,
+   and why.
 
 Keep your own context on coordination and synthesis, not raw search text."""
 
