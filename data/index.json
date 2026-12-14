@@ -1,6 +1,55 @@
 {
-  "updated": "2026-12-07T20:41:41+00:00",
+  "updated": "2026-12-14T05:11:22+00:00",
   "runs": [
+    {
+      "date": "2026-12-14",
+      "title": "Throughline — This Week in AI · December 14, 2026",
+      "published": true,
+      "held_reason": null,
+      "topics": [
+        {
+          "name": "GPT-6.3 Astra Lands With a Safety Asterisk",
+          "status": "developing"
+        },
+        {
+          "name": "AI Infrastructure Hits a Wall",
+          "status": "developing"
+        },
+        {
+          "name": "Microsoft and California Move to Cap AI",
+          "status": "developing"
+        },
+        {
+          "name": "A Randomized Trial Shows an AI Beats Internet Search for Rare Diseases — With a Warning",
+          "status": "new"
+        }
+      ],
+      "scores": {
+        "report_produced": 1.0,
+        "topic_count": 4.0,
+        "source_count": 21.0,
+        "search_available": 1.0,
+        "source_archive_ok": 1.0,
+        "search_failures": 0.0,
+        "subagent_failures": 0.0,
+        "topics_kept": 5.0,
+        "verification_flags": 2.0,
+        "final_pass_revisions": 2.0,
+        "claims_corroborated": 0.933,
+        "delivery_ok": 1.0,
+        "source_quality": 0.471,
+        "press_release_path": 1.0,
+        "source_recency": 1.0,
+        "groundedness": 0.909,
+        "citation_integrity": 1.0,
+        "voice": 1.0,
+        "dedup": 1.0
+      },
+      "trace_id": "01a272ec-13bf-7792-a36e-3304f6512c93",
+      "cost_usd": null,
+      "cost_by_stage": null,
+      "duration_minutes": null
+    },
     {
       "date": "2026-12-07",
       "title": "Throughline — This Week in AI · 2026-12-07",
