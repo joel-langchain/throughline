@@ -447,6 +447,10 @@ _Done:_
   reach a researcher. Sending them to the search as excluded domains was tested
   and left out: the provider does not fill the freed slots, so usable results
   fell from 121 to 92 over 22 searches
+- [x] Scan seeds phrased as news ("AI regulation news" rather than "AI policy
+  regulation"). The old topic phrases returned glossaries and company pages:
+  about half the scan was news from that week, against 90-95% with the new
+  seeds, at the same scan size
 
 _Next:_
 
