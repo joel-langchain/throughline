@@ -32,8 +32,10 @@ import os
 import re
 import urllib.error
 import urllib.request
+from datetime import UTC, datetime
 
 from throughline.citations import source_count
+from throughline.teaser import site_url, teaser
 
 logger = logging.getLogger("throughline.delivery")
 
@@ -211,7 +213,30 @@ def _deliver_via_bot(token: str, channel: str, report_body: str) -> bool:
             break
         posted += 1
 
-    _log(f"posted to Slack: summary + {posted}/{len(chunks)} thread part(s)")
+    shared = _post_teaser(token, channel, thread_ts, report_body) if posted == len(chunks) else False
+    _log(
+        f"posted to Slack: summary + {posted}/{len(chunks)} thread part(s)"
+        + (" + teaser" if shared else "")
+    )
+    return True
+
+
+def _post_teaser(token: str, channel: str, thread_ts: str, report_body: str) -> bool:
+    """Post the plain-text teaser as the thread's last reply, ready to copy.
+
+    Best-effort: the report is already posted, so a failure here is only logged.
+    """
+    text = teaser(report_body, site_url(), datetime.now(UTC).date().isoformat())
+    if not text:
+        return False
+    try:
+        reply = _post_message(token, _message(channel, f"_To share_\n\n{text}", thread_ts=thread_ts))
+    except Exception as exc:
+        _log(f"partial: {type(exc).__name__} posting the teaser")
+        return False
+    if not reply.get("ok"):
+        _log(f"partial: Slack refused the teaser ({reply.get('error', 'unknown')})")
+        return False
     return True
 
 

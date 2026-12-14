@@ -135,9 +135,9 @@ def test_bot_posts_summary_then_report_in_thread(monkeypatch) -> None:
     calls = _capture_api(monkeypatch, [{"ok": True, "ts": "1756636485.1"}, {"ok": True}])
 
     assert delivery.deliver_report(REPORT) is True
-    assert len(calls) == 2
+    assert len(calls) == 3
 
-    parent, reply = calls
+    parent, reply, shared = calls
     assert parent["url"] == delivery._POST_MESSAGE_URL
     assert parent["auth"] == "Bearer xoxb-test"
     assert parent["payload"]["channel"] == "C0BS57BKQ3B"
@@ -148,6 +148,27 @@ def test_bot_posts_summary_then_report_in_thread(monkeypatch) -> None:
     # The body lands in the parent's thread.
     assert reply["payload"]["thread_ts"] == "1756636485.1"
     assert "More body text" in reply["payload"]["text"]
+    # The last reply is the plain-text teaser, in the same thread.
+    assert shared["payload"]["thread_ts"] == "1756636485.1"
+    assert shared["payload"]["text"].startswith("_To share_")
+    assert "More body text" not in shared["payload"]["text"]
+
+
+def test_no_teaser_when_the_report_did_not_fully_post(monkeypatch) -> None:
+    monkeypatch.setenv("SLACK_BOT_TOKEN", "xoxb-test")
+    monkeypatch.setenv("SLACK_CHANNEL_ID", "C1")
+    calls = _capture_api(monkeypatch, [{"ok": True, "ts": "1.0"}, {"ok": False, "error": "x"}])
+
+    assert delivery.deliver_report(REPORT) is True
+    assert len(calls) == 2
+
+
+def test_a_refused_teaser_keeps_the_delivery(monkeypatch) -> None:
+    monkeypatch.setenv("SLACK_BOT_TOKEN", "xoxb-test")
+    monkeypatch.setenv("SLACK_CHANNEL_ID", "C1")
+    _capture_api(monkeypatch, [{"ok": True, "ts": "1.0"}, {"ok": True}, {"ok": False, "error": "x"}])
+
+    assert delivery.deliver_report(REPORT) is True
 
 
 def test_bot_disables_unfurling_on_every_message(monkeypatch) -> None:
