@@ -60,6 +60,7 @@ from throughline.config import (
     UNCERTAINTY_MARKERS,
 )
 from throughline.delivery import deliver_alert, deliver_report
+from throughline.inline_archive import InlineArchiveMiddleware
 from throughline.models import model, strong_model
 from throughline.monitoring import _current_run_id as current_trace_id
 from throughline.monitoring import alert_reason, alert_text
@@ -214,12 +215,15 @@ inline [n] citation markers. Your job is to decide, for each cited claim, whethe
 the quarantined source material supports it and how well — nothing else.
 
 How to work:
-1. List /research/<topic>/sources/ and read EVERY file in it. Together they are
-   the researcher's complete, verbatim search results for this topic — one file
-   per search, written by the system exactly as the search tool returned it, not
-   by the researcher. This is the ONLY evidence you may use. Do NOT search the
-   web and do NOT rely on outside knowledge. If the folder is empty or missing,
-   say so: return FLAG with "no source archive to check against".
+1. Read the topic's source archive: the files in /research/<topic>/sources/.
+   Together they are the researcher's complete, verbatim search results for this
+   topic — one file per search, written by the system exactly as the search tool
+   returned it, not by the researcher. This is the ONLY evidence you may use. Do
+   NOT search the web and do NOT rely on outside knowledge. Usually the whole
+   archive is already in the conversation, after the task, and you have no file
+   tools: read it there and reply in one turn. If it is not there, list the
+   folder and read EVERY file in it. If the folder is empty or missing, say so:
+   return FLAG with "no source archive to check against".
 2. Go through the summary claim by claim. For each sentence carrying a [n] marker,
    check whether source [n] in the archive actually substantiates it, then look
    through the WHOLE archive (cited or not) for other results that state it.
@@ -276,10 +280,13 @@ citation_verifier = {
     "tools": [],
     "model": model,
     "permissions": verifier_permissions,
-    # The budget ends a grep loop: the runaway verifiers that drove the costly
-    # runs made 200 to 500 model calls on one topic.
+    # The whole archive goes into the conversation so the checker grades every
+    # claim in one call instead of reading and grepping file by file. The budget
+    # still ends a grep loop when the archive is too big to inline: the runaway
+    # verifiers that drove the costly runs made 200 to 500 model calls on one topic.
     "middleware": [
         *subagent_middleware,
+        InlineArchiveMiddleware(),
         budget.TaskBudgetMiddleware("citation-verifier", budget.VERIFIER_CLOSING),
     ],
     "response_format": VerificationResult,
