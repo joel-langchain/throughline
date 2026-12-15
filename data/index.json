@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-14T05:11:22+00:00",
+  "updated": "2026-12-15T03:27:56+00:00",
   "runs": [
     {
       "date": "2026-12-14",
@@ -46,9 +46,14 @@
         "dedup": 1.0
       },
       "trace_id": "01a272ec-13bf-7792-a36e-3304f6512c93",
-      "cost_usd": null,
-      "cost_by_stage": null,
-      "duration_minutes": null
+      "cost_usd": 3.24,
+      "cost_by_stage": {
+        "topic-researcher": 0.22,
+        "editor": 0.58,
+        "citation-verifier": 2.41,
+        "final-pass-reviewer": 0.02
+      },
+      "duration_minutes": 11.4
     },
     {
       "date": "2026-12-07",
