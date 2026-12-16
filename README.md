@@ -268,7 +268,9 @@ auto-approved and the reason is logged. Pass `--review` (or set
 The finished report lands in `output/report.md`, with a dated copy in
 `output/reports/<YYYY-MM-DD>.md` so past weeks accumulate. Each researcher's raw
 archive is mirrored under `output/research/<topic>/`, and cross-week memory lives
-in `memory/`.
+in `memory/`. The agent sees that memory under `/memories/`; a host that keeps
+memory elsewhere sets `THROUGHLINE_MEMORY_PREFIX` (LangSmith Managed Agents keeps
+only `/memories/agent/`).
 
 ## Tests
 

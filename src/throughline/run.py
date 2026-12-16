@@ -27,6 +27,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import Command
 
 from throughline.agent import build_agent, report_risk_signals
+from throughline.config import MEMORY_PREFIX
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "output"
@@ -36,7 +37,7 @@ MEM_DIR = ROOT / "memory"
 REPORTS_DIR = OUT_DIR / "reports"
 
 # Agent-side path prefix for persistent cross-week memory (deepagents convention).
-MEM_PREFIX = "/memories/"
+MEM_PREFIX = MEMORY_PREFIX
 
 # Default LangSmith project for this app's traces (overridable via env).
 TRACING_PROJECT = "throughline"

@@ -6,6 +6,7 @@ model can be tuned without editing code. This module reads that file once at
 import time and exposes the parsed lists.
 """
 
+import os
 import tomllib
 from pathlib import Path
 
@@ -77,3 +78,20 @@ SENSITIVE_TERMS = [t.lower() for t in _review.get("sensitive_terms", [])]
 UNCERTAINTY_MARKERS = [m.lower() for m in _review.get("uncertainty_markers", [])]
 # Minimum distinct cited sources before the report may publish unreviewed.
 MIN_SOURCES = int(_review.get("min_sources", 0))
+
+
+def memory_prefix(value: str | None) -> str:
+    """The agent path cross-week memory lives under, from THROUGHLINE_MEMORY_PREFIX.
+
+    ``/memories/`` by default, which is what local runs and LangSmith Deployment
+    use. A host can need it elsewhere: LangSmith Managed Agents keeps only
+    ``/memories/agent/`` across runs. It must be an absolute folder path.
+    """
+    prefix = (value or "").strip() or "/memories/"
+    if not prefix.startswith("/memories/") or not prefix.endswith("/") or ".." in prefix:
+        raise ValueError(f"THROUGHLINE_MEMORY_PREFIX must be a folder under /memories/, got {prefix!r}")
+    return prefix
+
+
+# Where cross-week memory (coverage.md, this-week.json) lives on the agent's paths.
+MEMORY_PREFIX = memory_prefix(os.environ.get("THROUGHLINE_MEMORY_PREFIX"))

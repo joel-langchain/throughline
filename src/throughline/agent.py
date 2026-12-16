@@ -55,6 +55,7 @@ from throughline.citations import renumber as renumber_citations
 from throughline.config import (
     MAX_TOPICS,
     MAX_VERIFY_RETRIES,
+    MEMORY_PREFIX,
     MIN_SOURCES,
     MIN_TOPICS,
     PRESS_RELEASE_DOMAINS,
@@ -553,13 +554,15 @@ Keep your own context on coordination and synthesis, not raw search text."""
 # the model to decide — the stop condition for loop 2 lives outside the agent's
 # own judgement.
 EDITOR_PROMPT = EDITOR_PROMPT.replace("<<MAX_VERIFY_RETRIES>>", str(MAX_VERIFY_RETRIES))
+# The prompt names memory files under /memories/; a host can keep it elsewhere.
+EDITOR_PROMPT = EDITOR_PROMPT.replace("/memories/", MEMORY_PREFIX)
 EDITOR_PROMPT = EDITOR_PROMPT.replace(
     "<<TOPIC_RANGE>>", str(MIN_TOPICS) if MIN_TOPICS == MAX_TOPICS else f"{MIN_TOPICS}-{MAX_TOPICS}"
 )
 
 editor_permissions = [
     # The editor curates persistent memory; researchers must not touch it.
-    FilesystemPermission(operations=["read", "write"], paths=["/memories/**"], mode="allow"),
+    FilesystemPermission(operations=["read", "write"], paths=[f"{MEMORY_PREFIX}**"], mode="allow"),
     FilesystemPermission(operations=["write"], paths=["/research/**"], mode="deny"),
 ]
 
@@ -948,7 +951,7 @@ report_review = {
 # ledger and the structured week record. Locally the runner mirrors this to
 # ./memory; on a deployment it is routed to a persistent Store instead (see
 # build_agent), with no change to the agent's prompt or paths.
-MEMORIES_PREFIX = "/memories/"
+MEMORIES_PREFIX = MEMORY_PREFIX
 
 
 def _memory_namespace(runtime: object) -> tuple[str, ...]:
