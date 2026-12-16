@@ -4,7 +4,7 @@ The dashboard is a static site on the repo's ``site`` branch, served by GitHub
 Pages. It is read-only by construction: visitors read files the weekly run wrote,
 and nothing on the page can start a run. This module is the only writer. After a
 run it adds ``data/runs/<date>.json`` (the report, a plain-text teaser to
-share, its topics, and the run's scores) and updates ``data/index.json`` (one summary line per week).
+share, its topics, the run's scores, and the links readers rate it with) and updates ``data/index.json`` (one summary line per week).
 
 A run whose alert fired is not published. It is recorded as held, with the reason
 and no report, so a broken or doubtful week never goes public unreviewed and a
@@ -19,7 +19,14 @@ by its own plan and is not in the trace.
 
 Configured by ``SITE_GITHUB_TOKEN`` (a token that can write this repo's contents)
 and ``SITE_REPO`` (``owner/name``), with ``SITE_BRANCH`` defaulting to ``site``.
-Neither set → no-op. Uses only the standard library for GitHub, never raises, and
+Neither set → no-op.
+
+Readers rate a published week on the dashboard. The run mints two LangSmith
+feedback links on its own trace, ``reader_rating`` (a score, 1 useful or 0 not)
+and ``reader_comment`` (free text), so a reader's rating lands on the trace beside
+the automatic scores. The links need no key and only add feedback under those
+two keys to that one trace. They last ten years; a week whose links cannot be
+minted is published without them. Uses only the standard library for GitHub, never raises, and
 logs a secret-free ``[publish] ...`` line.
 """
 
@@ -46,6 +53,10 @@ INDEX_PATH = "data/index.json"
 # How far back to look for a week's trace. Weeks normally fill the same day, or
 # a week late if the scheduled job missed them.
 _LOOKBACK_DAYS = 60
+# Reader feedback: the keys a reader's rating and comment land under on the trace,
+# and how long the links work (as long as a week stays on the dashboard).
+FEEDBACK_KEYS = {"rating": "reader_rating", "comment": "reader_comment"}
+_FEEDBACK_DAYS = 3650
 _TITLE = re.compile(r"^#\s+(.+)$", re.MULTILINE)
 _TOPIC = re.compile(r"^##\s+(.+?)\s*(?:\((new|developing)\))?\s*$", re.MULTILINE | re.IGNORECASE)
 
@@ -75,6 +86,7 @@ def run_record(
     day: str,
     trace_id: str | None,
     held_reason: str | None = None,
+    feedback: dict | None = None,
 ) -> dict:
     """One week's entry. Pure, so the shape is testable without GitHub.
 
@@ -95,12 +107,13 @@ def run_record(
         "duration_minutes": None,
         "report": report if held_reason is None else None,
         "teaser": teaser(report, site_url(), day) if held_reason is None else None,
+        "feedback": feedback if held_reason is None else None,
     }
 
 
 def summary(record: dict) -> dict:
-    """The index line for a week: everything except the report and teaser text."""
-    return {k: v for k, v in record.items() if k not in ("report", "teaser")}
+    """The index line for a week: everything except the report, teaser, and links."""
+    return {k: v for k, v in record.items() if k not in ("report", "teaser", "feedback")}
 
 
 def merge_index(index: dict | None, record: dict) -> dict:
@@ -228,6 +241,33 @@ def pending_traces(index: dict) -> list[str]:
     ]
 
 
+def _mint_feedback_links(trace_id: str) -> list[str]:
+    """One LangSmith feedback link per key in ``FEEDBACK_KEYS``, on this trace."""
+    from langsmith import Client
+
+    tokens = Client(timeout_ms=10_000).create_presigned_feedback_tokens(
+        trace_id, list(FEEDBACK_KEYS.values()), expiration=timedelta(days=_FEEDBACK_DAYS)
+    )
+    return [t.url for t in tokens]
+
+
+def feedback_links(trace_id: str | None) -> dict | None:
+    """``{"rating": url, "comment": url}`` for readers to rate this week, or None.
+
+    None without a trace or when LangSmith cannot mint the links: the week is then
+    published without them, and the dashboard shows no rating buttons.
+    """
+    if not trace_id:
+        return None
+    try:
+        urls = _mint_feedback_links(trace_id)
+    except Exception:  # noqa: BLE001 - reader feedback is optional
+        return None
+    if len(urls) != len(FEEDBACK_KEYS) or not all(urls):
+        return None
+    return dict(zip(FEEDBACK_KEYS, urls, strict=True))
+
+
 def _tracing_project() -> str | None:
     """The tracing project this run writes to. Every week traces to the same one."""
     try:
@@ -342,7 +382,9 @@ def publish_run(
         return "skipped"
 
     day = today or datetime.now(UTC).date().isoformat()
-    record = run_record(report, signals, day=day, trace_id=trace_id, held_reason=held_reason)
+    feedback = None if held_reason else feedback_links(trace_id)
+    record = run_record(report, signals, day=day, trace_id=trace_id, held_reason=held_reason,
+                        feedback=feedback)
     outcome = "held" if held_reason else "published"
     try:
         _, run_sha = _read(repo, branch, f"data/runs/{day}.json", token)
@@ -357,7 +399,8 @@ def publish_run(
     except Exception as exc:  # noqa: BLE001 - publishing must not cost the run
         _log(f"failed: {type(exc).__name__} writing to {repo}@{branch}")
         return "failed"
-    _log(f"{outcome}: {day} to {repo}@{branch}; cost filled for {filled} of "
+    links = "" if held_reason else f" {'with' if feedback else 'without'} reader feedback links"
+    _log(f"{outcome}: {day} to {repo}@{branch}{links}; cost filled for {filled} of "
          f"{len(pending)} week(s) still missing it")
     return outcome
 
