@@ -64,3 +64,26 @@ jobs:
 
       - name: Validate langgraph.json
         run: uv run langgraph validate
+
+  # The LangSmith Managed Agents route (managed/): compiles the managed app the
+  # way `mda deploy` would, without deploying, so a change that breaks it fails
+  # here. Offline, no keys. Not a required check: the route is in beta.
+  validate-managed-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: managed
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.13"
+
+      - name: Install the managed project
+        run: uv sync
+
+      - name: Compile the managed app
+        run: uv run mda build

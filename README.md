@@ -400,6 +400,36 @@ export LANGSMITH_API_KEY="..."
 uv run python scripts/create_cron.py            # weekly, Mon 05:00 UTC
 ```
 
+## Deploy on LangSmith Managed Agents (beta)
+
+A second route, in [`managed/`](managed/): the same agent on
+[LangSmith Managed Agents](https://docs.langchain.com/langsmith/python/managed-agents-deploy),
+which runs it as a managed Deep Agent with its own schedule and memory. It is
+built from the package's own parts (prompt, subagents, middleware, the end-of-run
+step that delivers, scores, and publishes), so the two routes run the same
+agent. The route above stays the default; this one needs a LangSmith workspace
+with Managed Agents.
+
+```bash
+cd managed
+cp .env.example .env      # model and search keys, plus the optional Slack and dashboard ones
+uv sync
+uv run mda dev            # run it locally, with Studio
+uv run mda deploy         # deploy it, with the weekly schedule in schedules/weekly.py
+```
+
+Differences from the route above:
+
+- Cross-week memory lives under `/memories/agent/`, the only folder Managed Agents
+  keeps between runs (declared in `memory.py`; `agent.py` sets
+  `THROUGHLINE_MEMORY_PREFIX`). To carry over an existing ledger, put
+  `coverage.md` in a folder and run `uv run mda memory upload <folder>`.
+- The schedule is `schedules/weekly.py` (Mondays 05:00 UTC), not a cron created
+  with a script. Schedules need `identity.py`, which admits LangSmith API keys.
+- `mda deploy` sends `managed/.env` to the deployment; it does not build from
+  GitHub on each push.
+- `managed-deepagents` is pinned exactly because the product is in beta.
+
 ## Self-host on your own infra
 
 Nothing here is locked to the managed platform. There are three ways to run it,
