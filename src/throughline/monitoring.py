@@ -41,6 +41,7 @@ import logging
 import re
 from datetime import date
 
+from throughline.config import MEMORY_PREFIX
 from throughline.quarantine import FAILURES_DIR, RESEARCH_ROOT, SOURCES_DIR
 from throughline.schemas import PUBLISHABLE
 from throughline.scoring import (
@@ -55,7 +56,7 @@ from throughline.scoring import (
 
 logger = logging.getLogger("throughline.monitoring")
 
-COVERAGE_PATH = "/memories/coverage.md"
+COVERAGE_PATH = MEMORY_PREFIX + "coverage.md"
 # "Produced" means a report exists and has the shape of one: a title and at least
 # one topic section. It deliberately does NOT mean "substantial" — a genuinely
 # quiet week is allowed to be short, and thinness is what topic_count and
