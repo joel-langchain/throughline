@@ -12,14 +12,5 @@ dependencies = [
 [tool.uv.sources]
 throughline = { path = "..", editable = true }
 
-[tool.uv]
-# managed-deepagents needs deepagents >=0.7.45, which needs newer releases than
-# throughline pins today. Remove once throughline's own pins are raised.
-override-dependencies = [
-    "langchain>=1.4.6,<2",
-    "langchain-anthropic>=1.8,<2",
-    "langgraph>=1.2.19,<2",
-]
-
 [tool.mda]
 python-version = "3.13"
