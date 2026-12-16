@@ -611,6 +611,52 @@ _Next:_
 - [ ] Market-movement analysis — where things are heading, not just what happened
 - [ ] Chat with the week — Q&A over the report and its research archives
 
+### Persistent agent
+
+Throughline runs once a week from a schedule. A persistent agent works toward a
+goal over days, wakes up on its own, and gets better the longer it runs. These
+items close that gap, grouped by the 12 concepts in
+[Building Persistent Agents](https://www.langchain.com/blog/building-persistent-agents).
+The Monday report stays the main output, and none of these may make the Monday
+run longer.
+
+_Already in place:_
+
+- [x] 02 Memory. A coverage ledger across weeks, and site ratings kept in the Store
+- [x] 04 Triggers. The weekly cron
+- [x] 06 Durable runs. It runs on LangGraph Platform, which saves each step
+- [x] 07 Traces and 08 Evals. End-to-end tracing, the golden set in CI, and every
+  production run scored onto its trace
+- [x] 11 Limits, in part. A model call budget per subagent task, and an alert
+  over $15
+
+_Next:_
+
+- [ ] 01 Goal. Give it a standing goal in place of a weekly task, keeping a reader
+  current on the storylines that matter. The weekly report becomes one output of
+  that goal, and reader ratings measure it
+- [ ] 03 Human feedback. Reader notes from the dashboard become notes the editor
+  reads before the next report, so a correction changes how it writes, not just
+  that week's score
+- [ ] 02 Memory upkeep (dreaming). A scheduled pass reads the week's traces and
+  reader feedback and tidies memory. It closes storylines that have ended and
+  drops notes that contradict newer ones
+- [ ] 05 Heartbeat. The weekday scan also checks the tracked storylines and can
+  schedule its own follow-up, such as checking back after a ruling or a launch
+  date. It posts a short mid-week note only when a storyline changes enough to
+  matter
+- [ ] 04 Triggers. Ask it in Slack to look into a story, which starts a run on
+  that question. This overlaps with Chat with the week
+- [ ] 10 Identity. Register it in the Agent Registry with an owner and separate
+  environments. Move the Slack and GitHub tokens out of environment variables
+  into LangSmith, where they are added to requests on the way out (Tool Gateway)
+- [ ] 11 Limits. A hard spend cap enforced outside the agent (LLM Gateway), not
+  only an alert after the fact
+- [ ] 12 Kill switch. One documented way to stop it, by revoking its key or
+  blocking it at the gateway, and a test that it really stops the next scheduled
+  run
+- [ ] 09 Improvements is the Engine item in Loop 4
+
 ## Notes on safety
 
 - The agent runs on the default ephemeral StateBackend — it never writes to your
