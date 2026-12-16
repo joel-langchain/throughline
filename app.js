@@ -1,11 +1,14 @@
 "use strict";
 
 // Read-only by construction: this page only reads the JSON files the weekly run
-// writes to data/. Report text comes from web search, so it is sanitised before
-// it is rendered, and every other string goes in via textContent.
+// writes to data/, and nothing on it can start a run. The one thing it sends is a
+// reader's rating of a week, to that week's LangSmith feedback links (which can
+// only add feedback to that week's trace). Report text comes from web search, so
+// it is sanitised before it is rendered, and every other string goes in via
+// textContent.
 
 const NS = "http://www.w3.org/2000/svg";
-const state = { runs: [], byDate: new Map(), reports: new Map(), selected: null };
+const state = { runs: [], byDate: new Map(), reports: new Map(), feedback: new Map(), selected: null };
 // Motion is on unless the viewer's system asks for less. Every animation on the
 // page hangs off the `motion` class, so without it the page is simply static.
 const MOTION = window.matchMedia("(prefers-reduced-motion: no-preference)").matches
@@ -142,7 +145,9 @@ function renderWeeks() {
 async function reportFor(date) {
   if (!state.reports.has(date)) {
     const res = await fetch(`data/runs/${date}.json`, { cache: "no-cache" });
-    state.reports.set(date, (await res.json()).report || "");
+    const week = await res.json();
+    state.reports.set(date, week.report || "");
+    state.feedback.set(date, week.feedback || null);
   }
   return state.reports.get(date);
 }
@@ -376,8 +381,81 @@ function articleOf(run, markdown) {
   }
   // The run's numbers sit under the opening paragraphs, so the two columns balance.
   const parts = [lede, h("div", { class: "r-facts" }, factsOf(run)), aside];
-  if (rest) parts.push(h("div", { class: "r-actions" }, toggle), full);
+  const rating = ratingOf(run.date, state.feedback.get(run.date));
+  if (rest || rating) parts.push(h("div", { class: "r-actions" }, rest ? toggle : null, rating));
+  if (rest) parts.push(full);
   return parts;
+}
+
+// --- reader feedback ---------------------------------------------------------------
+
+// A reader rates a week once per browser: useful (1) or not (0), then an optional
+// note. Both go to the week's own LangSmith feedback links, so they land on its
+// trace beside the automatic scores. Weeks published before the links existed
+// carry none and show nothing.
+async function sendFeedback(url, body) {
+  const res = await fetch(url, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(String(res.status));
+}
+
+function ratingOf(date, links) {
+  if (!links || !links.rating) return null;
+  const key = `throughline:rated:${date}`;
+  const box = h("div", { class: "rating", role: "group", "aria-label": "Rate this report" });
+  const status = h("p", { class: "rating-status", "aria-live": "polite" });
+
+  function thanks(text) {
+    box.replaceChildren(h("p", { class: "rating-q" }, text), status);
+  }
+  function askNote() {
+    if (!links.comment) return thanks("Thanks for rating this report.");
+    const note = h("textarea", {
+      class: "rating-note", rows: "3", maxlength: "2000",
+      "aria-label": "What was wrong or missing? (optional)",
+      placeholder: "What was wrong or missing? (optional)",
+    });
+    const send = h("button", { type: "button", class: "rating-btn", onclick: async () => {
+      const comment = note.value.trim();
+      if (!comment) return;
+      send.disabled = true;
+      try {
+        await sendFeedback(links.comment, { comment });
+        thanks("Thanks. Your note was sent.");
+      } catch {
+        send.disabled = false;
+        status.textContent = "The note could not be sent. Please try again later.";
+      }
+    } }, "Send note");
+    box.replaceChildren(h("p", { class: "rating-q" }, "Thanks for rating this report."),
+      note, h("div", { class: "rating-row" }, send), status);
+  }
+  async function rate(score) {
+    for (const b of box.querySelectorAll("button")) b.disabled = true;
+    try {
+      await sendFeedback(links.rating, { score });
+      try { localStorage.setItem(key, String(score)); } catch { /* private mode */ }
+      askNote();
+    } catch {
+      for (const b of box.querySelectorAll("button")) b.disabled = false;
+      status.textContent = "The rating could not be sent. Please try again later.";
+    }
+  }
+
+  let rated = null;
+  try { rated = localStorage.getItem(key); } catch { /* private mode */ }
+  if (rated != null) {
+    thanks("You rated this report. Thanks.");
+    return box;
+  }
+  box.append(
+    h("p", { class: "rating-q" }, "Was this report useful?"),
+    h("div", { class: "rating-row" },
+      h("button", { type: "button", class: "rating-btn", onclick: () => rate(1) }, "Yes"),
+      h("button", { type: "button", class: "rating-btn", onclick: () => rate(0) }, "No")),
+    status);
+  return box;
 }
 
 // --- charts ----------------------------------------------------------------------

@@ -510,6 +510,25 @@ button.topic-link:hover { background: var(--wash); color: var(--link); }
 .expand:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(47, 164, 169, 0.3); }
 .expand[aria-expanded="true"] { background: var(--surface); color: var(--ink); border-color: var(--border); box-shadow: none; }
 
+.rating { margin-top: 18px; max-width: 68ch; }
+.rating-q { margin: 0 0 8px; font-size: 14px; color: var(--ink-2); }
+.rating-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.rating-btn {
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 7px 16px;
+  transition: background 0.15s ease;
+}
+.rating-btn:hover:not(:disabled) { background: var(--surface-2); }
+.rating-btn:disabled { cursor: default; opacity: 0.6; }
+.rating-note {
+  display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px;
+  font: inherit; font-size: 14px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; resize: vertical;
+}
+.rating-status { margin: 6px 0 0; font-size: 13px; color: var(--muted); min-height: 1em; }
+.rating-status:empty { display: none; }
+
 /* --- charts ----------------------------------------------------------------------- */
 
 /* fixed columns: a card's width must not depend on how many cards exist yet,
