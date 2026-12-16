@@ -44,6 +44,9 @@ def _clean_env(monkeypatch):
     for var in ("SITE_GITHUB_TOKEN", "SITE_REPO", "SITE_BRANCH", "LANGSMITH_PROJECT",
                 "SLACK_BOT_TOKEN", "SLACK_CHANNEL_ID", "SLACK_WEBHOOK_URL"):
         monkeypatch.delenv(var, raising=False)
+    # No test reaches LangSmith: feedback links are minted offline.
+    monkeypatch.setattr(publish, "_mint_feedback_links",
+                        lambda trace_id: [f"https://fb/{trace_id}/rating", f"https://fb/{trace_id}/comment"])
 
 
 # --- what a week looks like ---------------------------------------------------
@@ -72,6 +75,29 @@ def test_a_held_week_carries_the_reason_and_no_report() -> None:
     assert record["held_reason"] == "No report this week."
     assert record["report"] is None
     assert record["topics"] == []
+
+
+def test_a_published_week_carries_reader_feedback_links_and_a_held_week_none() -> None:
+    links = publish.feedback_links("t1")
+    assert links == {"rating": "https://fb/t1/rating", "comment": "https://fb/t1/comment"}
+    record = publish.run_record(REPORT, SIGNALS, day="2026-11-09", trace_id="t1", feedback=links)
+    assert record["feedback"] == links
+    held = publish.run_record(REPORT, SIGNALS, day="2026-11-09", trace_id="t1",
+                              held_reason="x", feedback=links)
+    assert held["feedback"] is None, "nobody rates a week that was not published"
+    assert "feedback" not in publish.summary(record), "links stay out of the index"
+
+
+def test_no_feedback_links_without_a_trace_or_when_langsmith_fails(monkeypatch) -> None:
+    assert publish.feedback_links(None) is None
+
+    def broken(_trace_id):
+        raise RuntimeError("LangSmith down")
+
+    monkeypatch.setattr(publish, "_mint_feedback_links", broken)
+    assert publish.feedback_links("t1") is None
+    monkeypatch.setattr(publish, "_mint_feedback_links", lambda _t: ["https://fb/only-one"])
+    assert publish.feedback_links("t1") is None, "both links or neither"
 
 
 def test_the_index_has_one_line_per_week_newest_first_and_no_report_text() -> None:
@@ -158,6 +184,7 @@ def test_a_run_writes_its_week_then_updates_the_index(monkeypatch) -> None:
     assert [w["path"] for w in fake.writes] == ["data/runs/2026-11-09.json", publish.INDEX_PATH]
     assert all(w["branch"] == "site" for w in fake.writes), "never main"
     assert fake.writes[0]["data"]["report"] == REPORT
+    assert fake.writes[0]["data"]["feedback"]["rating"] == "https://fb/t/rating"
     assert fake.writes[1]["sha"] == f"sha-{publish.INDEX_PATH}", "an update must name the old blob"
     assert [r["date"] for r in fake.writes[1]["data"]["runs"]] == ["2026-11-09", "2026-11-02"]
 
@@ -169,6 +196,7 @@ def test_a_held_week_publishes_no_report(monkeypatch) -> None:
                                   today="2026-11-09")
     assert outcome == "held"
     assert fake.writes[0]["data"]["report"] is None
+    assert fake.writes[0]["data"]["feedback"] is None
 
 
 def test_a_failed_publish_never_raises_or_logs_the_token(monkeypatch, capsys) -> None:

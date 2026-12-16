@@ -348,8 +348,12 @@ needs a real Tavily key — web search isn't gatewayed.
 **Publish to a dashboard** (optional). With these two set, each finished run adds
 its report, topics, and scores to the repo's `site` branch, which GitHub Pages
 serves as a read-only dashboard: the reports week by week, and the run's own
-scores, cost, and run time over time. Visitors can only read what the weekly run
-published; nothing on the page can start a run. A run whose alert fired is
+scores, cost, and run time over time. Nothing on the page can start a run. The
+one thing a visitor can send is a rating of a week (useful or not, plus an
+optional note), which goes to that week's LangSmith trace as `reader_rating` and
+`reader_comment` feedback, next to the automatic scores. The run mints the two
+feedback links on its own trace when it publishes; they need no key and can only
+add those two kinds of feedback to that one trace. A run whose alert fired is
 recorded as held, with the reason and no report, so a doubtful week is never
 published unreviewed.
 
@@ -557,12 +561,13 @@ _Done:_
   by its path (a release hosted on a newspaper's site, which the domain list
   cannot see). Groundedness also checks attributed quotes, and no longer splits
   sentences after "vs." or "H.R."
+- [x] Reader feedback. Readers rate each week on the dashboard (useful or not)
+  and can add a note on what was wrong or missing. Both land on that week's
+  trace beside the automatic scores, through feedback links the run mints when it
+  publishes. Weeks from 21 Dec on
 
 _Next:_
 
-- [ ] Reader feedback. Readers rate each report on the dashboard and suggest
-  corrections. Ratings land on that week's trace beside the automatic scores, which
-  shows whether the two agree
 - [ ] LangSmith Engine on the weekly traces. Engine looks for repeated failures
   across runs and proposes fixes, which must pass the golden set before they merge
 - [ ] Trend alerts. Alert when a score drifts over several weeks (source quality
