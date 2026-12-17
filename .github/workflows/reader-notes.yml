@@ -1,0 +1,48 @@
+name: Reader notes
+
+# Readers can leave a note on each published week from the dashboard, and it
+# lands on that week's trace in LangSmith. This job proposes the notes left since
+# the last ones were collected (python -m throughline.reader_notes): it writes
+# them into reader_notes.md on the reader-notes/inbox branch and opens an issue.
+# Nothing reaches the editor until that branch is reviewed and merged.
+#
+# Runs on Friday so the notes can be reviewed before the Monday run. Needs the
+# LANGSMITH_API_KEY repository secret (read access to the
+# throughline-prod-production tracing project). Writes with this job's own
+# GITHUB_TOKEN.
+
+on:
+  schedule:
+    - cron: "0 9 * * 5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: reader-notes
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Propose new reader notes
+        env:
+          SITE_GITHUB_TOKEN: ${{ github.token }}
+          SITE_REPO: ${{ github.repository }}
+          LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_API_KEY }}
+        run: uv run python -m throughline.reader_notes

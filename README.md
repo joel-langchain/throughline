@@ -371,6 +371,13 @@ later. The [fill-costs](.github/workflows/fill-costs.yml) workflow adds them at
 `LANGSMITH_API_KEY` repository secret. Any week it misses is filled by the next
 run.
 
+Notes readers leave on the dashboard reach the editor only after review. On
+Fridays the [reader-notes](.github/workflows/reader-notes.yml) workflow writes the
+new ones into [reader_notes.md](reader_notes.md) on the `reader-notes/inbox`
+branch and opens an issue. Keep, reword, or delete them and merge; the editor
+reads the merged notes at the end of its prompt from the next run (at most 20,
+300 characters each). With no notes the prompt is unchanged.
+
 **Deliver to Slack** (optional). Add these as deployment secrets and each finished
 run posts a summary to the channel with the full report in its thread, and
 a plain-text teaser (title, first sentence, headlines, dashboard link) as the
@@ -627,6 +634,9 @@ _Already in place:_
 - [x] 06 Durable runs. It runs on LangGraph Platform, which saves each step
 - [x] 07 Traces and 08 Evals. End-to-end tracing, the golden set in CI, and every
   production run scored onto its trace
+- [x] 03 Human feedback. Reader notes from the dashboard, once reviewed, become
+  notes the editor reads before the next report, so a correction changes how it
+  writes, not just that week's score
 - [x] 11 Limits, in part. A model call budget per subagent task, and an alert
   over $15
 
@@ -635,9 +645,6 @@ _Next:_
 - [ ] 01 Goal. Give it a standing goal in place of a weekly task, keeping a reader
   current on the storylines that matter. The weekly report becomes one output of
   that goal, and reader ratings measure it
-- [ ] 03 Human feedback. Reader notes from the dashboard become notes the editor
-  reads before the next report, so a correction changes how it writes, not just
-  that week's score
 - [ ] 02 Memory upkeep (dreaming). A scheduled pass reads the week's traces and
   reader feedback and tidies memory. It closes storylines that have ended and
   drops notes that contradict newer ones
@@ -667,6 +674,9 @@ _Next:_
   Slack delivery disables link unfurling for the same reason.
 - A research folder name coming from the model is normalised to a single path
   segment before it is used, so it cannot escape `/research/`.
+- Reader notes are public input: anyone with the dashboard open can leave one.
+  They reach the editor only after review and merge, and the review issue shows
+  them as code so their links and mentions stay inert.
 - Secrets stay in environment variables. Delivery and run scoring log outcomes
   only — never a token, a webhook URL, or an API key.
 
