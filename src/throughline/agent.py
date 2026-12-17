@@ -71,6 +71,7 @@ from throughline.monitoring import record as record_run_signals
 from throughline.prepublish import findings_block, report_findings
 from throughline.publish import publish_run
 from throughline.quarantine import QuarantineSourcesMiddleware
+from throughline.reader_notes import editor_section as reader_notes_section
 from throughline.schemas import FinalPassResult, ResearchResult, VerificationResult
 from throughline.tools import (
     internet_search,
@@ -559,6 +560,8 @@ EDITOR_PROMPT = EDITOR_PROMPT.replace("/memories/", MEMORY_PREFIX)
 EDITOR_PROMPT = EDITOR_PROMPT.replace(
     "<<TOPIC_RANGE>>", str(MIN_TOPICS) if MIN_TOPICS == MAX_TOPICS else f"{MIN_TOPICS}-{MAX_TOPICS}"
 )
+# Reviewed reader notes (reader_notes.md) go last; with none the prompt is unchanged.
+EDITOR_PROMPT += reader_notes_section()
 
 editor_permissions = [
     # The editor curates persistent memory; researchers must not touch it.
