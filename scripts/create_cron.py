@@ -21,6 +21,7 @@ Usage:
     uv run python scripts/create_cron.py --schedule "0 7 * * 1"
     uv run python scripts/create_cron.py --list               # show existing crons
     uv run python scripts/create_cron.py --weekday-scan       # Tue to Sat 06:00 UTC
+    uv run python scripts/create_cron.py --dream              # Sat 08:00 UTC
 """
 
 from __future__ import annotations
@@ -37,6 +38,10 @@ GRAPH_ID = "throughline"
 # Saturday, after each day's news, so Monday can mix the saved days in.
 WEEKDAY_SCAN_GRAPH_ID = "weekday_scan"
 WEEKDAY_SCAN_SCHEDULE = "0 6 * * 2-6"
+# Memory upkeep (see throughline.dream): tidies the coverage ledger once a week,
+# on Saturday after the weekday scan, well clear of the Monday run.
+DREAM_GRAPH_ID = "dream"
+DREAM_SCHEDULE = "0 8 * * 6"
 # Static input — the same prompt a local run uses. Today's date is injected inside
 # the graph at run time (see agent.todays_date_middleware), so a cron created once
 # still dates each week's report and memory correctly.
@@ -93,6 +98,11 @@ def main() -> None:
         action="store_true",
         help=f"Schedule the weekday scan instead ('{WEEKDAY_SCAN_SCHEDULE}', Tue to Sat 06:00 UTC).",
     )
+    parser.add_argument(
+        "--dream",
+        action="store_true",
+        help=f"Schedule memory upkeep instead ('{DREAM_SCHEDULE}', Sat 08:00 UTC).",
+    )
     args = parser.parse_args()
 
     client = _client()
@@ -110,6 +120,12 @@ def main() -> None:
         assistant_id = _resolve_assistant_id(client, WEEKDAY_SCAN_GRAPH_ID)
         client.crons.create(assistant_id, schedule=WEEKDAY_SCAN_SCHEDULE, input={})
         print(f"Scheduled '{WEEKDAY_SCAN_GRAPH_ID}' (assistant {assistant_id}) — cron '{WEEKDAY_SCAN_SCHEDULE}'.")
+        return
+
+    if args.dream:
+        assistant_id = _resolve_assistant_id(client, DREAM_GRAPH_ID)
+        client.crons.create(assistant_id, schedule=DREAM_SCHEDULE, input={})
+        print(f"Scheduled '{DREAM_GRAPH_ID}' (assistant {assistant_id}) — cron '{DREAM_SCHEDULE}'.")
         return
 
     assistant_id = _resolve_assistant_id(client)

@@ -411,7 +411,9 @@ Work in this order:
 1. Read /memories/coverage.md FIRST. This is your memory of what Throughline has
    already covered in previous weeks. Use it so the weeks build on each other
    instead of repeating. (If it says there is no prior coverage, treat this as
-   the first week and everything is NEW.)
+   the first week and everything is NEW.) Its Storylines section, when there is
+   one, sums up older weeks in one line per storyline: an OPEN storyline that
+   returns is DEVELOPING.
 2. Call scan_ai_week ONCE to see what people are writing about this week.
    (Call it a second time with an `extra_query` only if the picture is thin.)
    If it answers STOP because search is unavailable, end the run there: do not
@@ -539,8 +541,8 @@ Work in this order:
         ## Week of <date>
         - <Topic> [NEW|DEVELOPING] — <one-line synopsis of what happened>
         ...
-      Keep it compact (one line per topic). If it is getting long, you may drop
-      entries older than ~8 weeks.
+      Keep it compact (one line per topic). Do not remove or reorder earlier
+      entries, including the Storylines section: a weekly tidy pass shortens it.
    b) /memories/this-week.json — a structured record of this week only, exactly:
       {"week": "<date>", "topics": [
         {"topic": "<name>", "status": "NEW|DEVELOPING",
