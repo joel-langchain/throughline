@@ -22,6 +22,7 @@
     <a class="brand" href="https://joelstrickland.dev/">Joel Strickland</a>
     <div class="nav-links">
       <a class="hide-sm" href="#reports">Reports</a>
+      <a class="hide-sm" href="#watching" id="watching-nav" hidden>Watching</a>
       <a class="hide-sm" href="#analytics">Analytics</a>
       <a class="btn-nav" href="https://github.com/joel-langchain/throughline">Code</a>
     </div>
@@ -49,6 +50,15 @@
       <div class="week-head" id="week-meta"></div>
       <article class="report" id="report"></article>
     </div>
+  </section>
+
+  <section id="watching" aria-labelledby="watching-h" hidden>
+    <span class="section-label">Watching</span>
+    <h2 id="watching-h">What we're watching</h2>
+    <p class="lede">The storylines from the latest report. A run on each weekday checks the day's news against them and adds a dated note when one moves.</p>
+    <p class="disclaimer">Notes are written by an AI agent from web pages and may contain errors. They are not LangChain's views.</p>
+    <div class="watch-meta" id="watch-meta"></div>
+    <ul class="watch-list" id="watch-list"></ul>
   </section>
 
   <section id="analytics" aria-labelledby="time-h">

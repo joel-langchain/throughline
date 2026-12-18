@@ -1082,6 +1082,59 @@ function renderHeroMap(run, markdown) {
     svg, caption);
 }
 
+// --- what we're watching -----------------------------------------------------------
+
+// data/watching.json is written by the weekday run. Its notes come from web pages,
+// so every string goes in as text, and a link is only drawn for an https address.
+function httpsUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+const isDate = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v);
+
+function watchItem(item) {
+  const ended = item.status === "ended";
+  const notes = (Array.isArray(item.notes) ? item.notes : []).filter((n) => n && n.text);
+  const tags = [
+    ended ? h("span", { class: "watch-tag ended" }, "Ended") : h("span", { class: "watch-tag" }, "Watching"),
+    isDate(item.check_after) ? h("span", { class: "watch-check" }, `Checking back ${shortDate(item.check_after.slice(0, 10))}`) : null,
+  ];
+  const list = notes.length
+    ? h("ol", { class: "watch-notes", reversed: "" }, ...[...notes].reverse().map((n) => {
+      const href = httpsUrl(n.url);
+      return h("li", {},
+        isDate(n.date) ? h("time", { datetime: n.date.slice(0, 10) }, shortDate(n.date.slice(0, 10))) : null,
+        h("span", { class: "watch-note" }, String(n.text)),
+        href ? h("a", { href, rel: "noopener nofollow", target: "_blank" }, n.source_title ? String(n.source_title) : "Source") : null);
+    }))
+    : h("p", { class: "watch-quiet" }, "No change since the report.");
+  return h("li", { class: `card watch-item${ended ? " is-ended" : ""}` },
+    h("div", { class: "watch-head" }, h("h3", {}, String(item.storyline || "")), h("div", { class: "watch-tags" }, ...tags)),
+    item.summary ? h("p", { class: "watch-summary" }, String(item.summary)) : null,
+    list);
+}
+
+async function renderWatching() {
+  const res = await fetch("data/watching.json", { cache: "no-cache" });
+  if (!res.ok) return;
+  const data = await res.json();
+  const items = Array.isArray(data.items) ? data.items.filter((i) => i && i.storyline) : [];
+  if (!items.length) return;
+  const meta = [];
+  if (isDate(data.week)) meta.push(`From the report for the week of ${longDate(data.week.slice(0, 10))}`);
+  if (isDate(data.updated)) meta.push(`last checked ${shortDate(data.updated.slice(0, 10))}`);
+  document.getElementById("watch-meta").textContent = meta.length ? `${meta.join(", ")}.` : "";
+  document.getElementById("watch-list").replaceChildren(...items.map(watchItem));
+  document.getElementById("watching").hidden = false;
+  document.getElementById("watching-nav").hidden = false;
+  reveal([...document.querySelectorAll("#watching > .section-label, #watching > h2, #watching > .lede, #watching > .disclaimer, .watch-item")]);
+}
+
 // --- start -------------------------------------------------------------------------
 
 async function start() {
@@ -1101,6 +1154,7 @@ async function start() {
   if (latest.published) reportFor(latest.date).then((md) => renderHeroMap(latest, md)).catch(() => {});
   renderStatus();
   setInterval(renderStatus, 60000);
+  renderWatching().catch(() => {});
   reveal([...document.querySelectorAll("#reports > .section-label, #reports > h2, #reports > .lede, #reports > .disclaimer, #reports > .weeks, #reports > .card")]);
   reveal([...document.querySelectorAll("#analytics > .section-label, #analytics > h2, #analytics > .lede")]);
   reveal([...document.querySelectorAll(".tile")], (tile) => countUp(tile.querySelector(".value")));
