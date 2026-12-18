@@ -16,7 +16,8 @@ week (Saturday, after the weekday scan) and tidies it:
 Before it writes, the old ledger is saved in the Store (the last ``BACKUPS_KEPT``
 are kept), and the new one is checked: every recent line must still be there,
 word for word, and every older line must land in exactly one storyline, whose
-weeks are then worked out from its lines. A refused answer is asked for once
+weeks are then worked out from its lines. Every number in a storyline's state
+must appear in its own lines, so a fact cannot move between storylines. A refused answer is asked for once
 more. Names and states are capped in length. If a check fails, or the model call does, the ledger is left as
 it was. It stops when the kill switch is on, posts
 nothing, and never touches the report, the dashboard, or the watch list.
@@ -57,6 +58,7 @@ _STORYLINE = re.compile(
     r"to (?P<last>\d{4}-\d{2}-\d{2})\. (?P<state>.*)$"
 )
 _NO_REPORT = "[NO REPORT ISSUED]"
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 
 
 def _log(message: str) -> None:
@@ -238,16 +240,23 @@ def _clean(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
+def numbers(text: str) -> set[str]:
+    """The numbers in a text, with thousands commas removed ("1,946" is "1946")."""
+    return {n.replace(",", "") for n in _NUMBER.findall(text)}
+
+
 def checked_storylines(fold: Fold, items: list[Item], latest: date) -> list[dict]:
     """The model's storylines, checked and capped; raises if they are unusable.
 
     Each storyline's weeks come from its items, not from the model. An item used
     twice stays with the first storyline that uses it; an item left out, or an
-    unknown id, is refused.
+    unknown id, is refused. Every number in a storyline's state must appear in
+    that storyline's own items, so a fact cannot move from one storyline to another.
     """
     by_id = {i.id: i for i in items}
     used: set[str] = set()
     out = []
+    borrowed: list[str] = []
     cutoff = latest - timedelta(weeks=ENDED_AFTER_WEEKS)
     for s in fold.storylines:
         unknown = [i for i in s.items if i not in by_id]
@@ -258,6 +267,9 @@ def checked_storylines(fold: Fold, items: list[Item], latest: date) -> list[dict
         if not mine:
             continue
         latest_item = max(mine, key=lambda i: i.last)
+        stray = numbers(s.state) - set().union(*(numbers(i.text) for i in mine))
+        if stray:
+            borrowed.append(f"{s.name!r} ({', '.join(sorted(stray)[:4])})")
         name = _clean(s.name or latest_item.text.split(" [")[0], NAME_CHARS)
         name = name.replace("[", "(").replace("]", ")")
         state = _clean(s.state or latest_item.text, STATE_CHARS)
@@ -274,6 +286,11 @@ def checked_storylines(fold: Fold, items: list[Item], latest: date) -> list[dict
     missing = [i.id for i in items if i.id not in used]
     if missing:
         raise ValueError(f"{len(missing)} item(s) not placed, such as {', '.join(missing[:3])}")
+    if borrowed:
+        raise ValueError(
+            "a state uses numbers that are not in that storyline's own items: "
+            + "; ".join(borrowed[:3])
+        )
     # Over the cap, drop ended storylines first, then the ones seen longest ago.
     out.sort(key=lambda s: (not s["ended"], s["last_week"]), reverse=True)
     out = out[:MAX_STORYLINES]
@@ -317,7 +334,8 @@ async def _fold(items: list[Item], ledger: Ledger, recent: list[date]) -> list[d
                 {
                     "role": "user",
                     "content": f"That answer was refused: {exc}. Put every item in exactly "
-                    "one storyline and answer again in full.",
+                    "one storyline, write each state only from that storyline's own items, "
+                    "and answer again in full.",
                 },
             ]
     raise AssertionError("unreachable")

@@ -198,6 +198,28 @@ def test_a_line_used_twice_stays_with_the_first_storyline(monkeypatch) -> None:
     assert [s["name"] for s in dream.parse(new).storylines] == ["A"]
 
 
+def test_a_number_from_another_storyline_is_asked_again_then_refused(monkeypatch) -> None:
+    # Week 1's Astra line is L3; "number 1" is only in that line, not in L1.
+    leaky = Fold(storylines=[_s("Astra", ["L1"], state="Astra news number 1."), _s("Rest", ["L2", "L3", "L4"])])
+    fake = _use(monkeypatch, _FakeModel(leaky))
+    with pytest.raises(ValueError, match="not in that storyline's own items: 'Astra' \\(1\\)"):
+        _run(dream.atidy(_ledger(dream.RECENT_WEEKS + 2)))
+    assert len(fake.calls) == 2
+    assert "own items" in fake.calls[1][-1]["content"]
+
+
+def test_a_clean_second_answer_after_a_borrowed_number_is_used(monkeypatch) -> None:
+    leaky = Fold(storylines=[_s("Astra", ["L1"], state="Astra news number 1."), _s("Rest", ["L2", "L3", "L4"])])
+    clean = Fold(storylines=[_s("Astra", ["L1", "L3"], state="Astra news number 1."), _s("Rest", ["L2", "L4"])])
+    _use(monkeypatch, _FakeModel(results=[leaky, clean]))
+    new, _ = _run(dream.atidy(_ledger(dream.RECENT_WEEKS + 2)))
+    assert [s["name"] for s in dream.parse(new).storylines] == ["Astra", "Rest"]
+
+
+def test_numbers_ignore_thousands_commas() -> None:
+    assert dream.numbers("1,946 agents, $95B, 4/67, 2026–2031, 2.6×") == {"1946", "95", "4", "67", "2026", "2031", "2.6"}
+
+
 def test_names_and_states_are_capped_and_brackets_removed(monkeypatch) -> None:
     _use(monkeypatch, _FakeModel(Fold(storylines=[_s("A [NEW] name " + "x" * 200, ["L1", "L2"], state="y " * 400)])))
     new, _ = _run(dream.atidy(_ledger(dream.RECENT_WEEKS + 1)))
