@@ -32,7 +32,7 @@ LEDGER = """# Throughline Coverage Ledger
 
 
 def _story(n: int) -> dict:
-    return {"url": f"https://news.example/{n}", "title": f"Story {n}", "snippet": "", "reputable": True}
+    return {"url": f"https://news.example/{n}", "title": f"Story {n}: Commerce acts", "snippet": "", "reputable": True}
 
 
 @pytest.fixture(autouse=True)
@@ -93,10 +93,10 @@ def test_a_change_needs_a_real_story_and_links_to_it() -> None:
     stories = [_story(1), _story(2)]
     result = HeartbeatCheck(
         checks=[
-            StorylineCheck(id="chip-export-rules", changed=True, note="Commerce issued the rule.", source=2),
-            StorylineCheck(id="rare-disease-diagnosis-trial", changed=True, note="Made up.", source=9),
-            StorylineCheck(id="data-centre-financing", changed=True, note="", source=1),
-            StorylineCheck(id="not-on-the-list", changed=True, note="x", source=1),
+            StorylineCheck(id="chip-export-rules", changed=True, note="Commerce issued the rule.", source=2, shared_name="Commerce"),
+            StorylineCheck(id="rare-disease-diagnosis-trial", changed=True, note="Made up.", source=9, shared_name="Commerce"),
+            StorylineCheck(id="data-centre-financing", changed=True, note="", source=1, shared_name="Commerce"),
+            StorylineCheck(id="not-on-the-list", changed=True, note="x", source=1, shared_name="Commerce"),
         ]
     )
     changes = watchlist.apply(wl, result, stories, TUE)
@@ -133,7 +133,7 @@ def test_a_due_check_back_is_cleared_once_checked() -> None:
 def test_notes_are_capped() -> None:
     wl = _list()
     for n in range(watchlist.NOTES_KEPT + 3):
-        result = HeartbeatCheck(checks=[StorylineCheck(id="chip-export-rules", changed=True, note=f"n{n}", source=1)])
+        result = HeartbeatCheck(checks=[StorylineCheck(id="chip-export-rules", changed=True, note=f"n{n}", source=1, shared_name="Commerce")])
         watchlist.apply(wl, result, [_story(1)], TUE)
     assert len(wl["items"][0]["notes"]) == watchlist.NOTES_KEPT
 
@@ -187,7 +187,7 @@ def _restore_model():
 
 def test_a_moved_storyline_posts_once_and_updates_the_dashboard(sent) -> None:
     store = _store()
-    model = _FakeModel(HeartbeatCheck(checks=[StorylineCheck(id="chip-export-rules", changed=True, note="Rule issued.", source=1)]))
+    model = _FakeModel(HeartbeatCheck(checks=[StorylineCheck(id="chip-export-rules", changed=True, note="Rule issued.", source=1, shared_name="Commerce")]))
     out = _beat(store, model)
     assert out == {"heartbeat": "1 moved"}
     assert len(sent["slack"]) == 1 and "https://news.example/1" in sent["slack"][0]
@@ -234,10 +234,10 @@ def test_a_check_back_date_runs_one_extra_search(monkeypatch, sent) -> None:
 
     def search(q, max_results, days=7):
         asked.append((q, days))
-        return {"results": [{"url": "https://follow.example/1", "title": "Follow-up", "content": ""}]}
+        return {"results": [{"url": "https://follow.example/1", "title": "Follow-up: Commerce rules", "content": ""}]}
 
     monkeypatch.setattr(tools, "_search", search)
-    model = _FakeModel(HeartbeatCheck(checks=[StorylineCheck(id="chip-export-rules", changed=True, note="Ruled.", source=3)]))
+    model = _FakeModel(HeartbeatCheck(checks=[StorylineCheck(id="chip-export-rules", changed=True, note="Ruled.", source=3, shared_name="Commerce")]))
     _beat(store, model)
     assert asked == [("Chip Export Rules", 3)]
     assert "https://follow.example/1" in sent["slack"][0]
@@ -260,3 +260,33 @@ def test_paused_graph_does_nothing(monkeypatch, sent) -> None:
     out = asyncio.run(weekday_scan.graph.builder.compile(store=store).ainvoke({}))
     assert out["note"] == "paused" and out["heartbeat"].startswith("skipped")
     assert sent == {"slack": [], "site": []}
+
+
+def _commerce_item() -> dict:
+    return {"id": "x", "storyline": "Chip Export Rules", "summary": "Commerce weighs new limits on SB 27 chips."}
+
+
+def test_a_shared_name_must_be_in_both_the_storyline_and_the_story() -> None:
+    item = _commerce_item()
+    story = {"title": "Commerce issues the chip rule", "snippet": ""}
+    assert watchlist.names_match("Commerce", item, story)
+    assert watchlist.names_match("commerce", item, story)
+    assert not watchlist.names_match("Commerce", item, {"title": "House Democrats unveil AI Bill of Rights", "snippet": ""})
+    assert not watchlist.names_match("Democrats", item, {"title": "House Democrats act", "snippet": ""})
+
+
+def test_a_general_word_is_not_a_name() -> None:
+    item = {"storyline": "Microsoft and California Move to Cap AI", "summary": "California SB 27 would cap AI compute."}
+    story = {"title": "US House Democrats unveil AI Bill of Rights", "snippet": "AI compute in Congress"}
+    for word in ("AI", "compute", "Bill", "", "SB"):
+        assert not watchlist.names_match(word, item, story)
+    assert watchlist.names_match("SB 27", item, {"title": "SB 27 vote set", "snippet": ""})
+    assert not watchlist.names_match("SB 2", item, {"title": "SB 27 vote set", "snippet": ""})
+
+
+def test_a_change_without_a_matching_name_is_dropped() -> None:
+    wl = {"week": "2026-12-14", "items": [dict(_commerce_item(), status="watching", added="2026-12-14", check_after=None, notes=[])]}
+    stories = [{"url": "https://news.example/1", "title": "House Democrats unveil AI Bill of Rights", "snippet": ""}]
+    result = HeartbeatCheck(checks=[StorylineCheck(id="x", changed=True, note="A bill.", source=1, shared_name="AI")])
+    assert watchlist.apply(wl, result, stories, TUE) == []
+    assert wl["items"][0]["notes"] == []
