@@ -8,7 +8,7 @@ turning it off is all it takes to resume.
 Setup:
     uv sync --group deploy
     export LANGGRAPH_DEPLOYMENT_URL="https://<your-deployment>.us.langgraph.app"
-    export LANGSMITH_API_KEY="..."   # a key that can write to the deployment
+    export LANGSMITH_API_KEY="..."   # a key for the deployment's workspace (Viewer is enough)
 
 Usage:
     uv run python scripts/kill_switch.py status

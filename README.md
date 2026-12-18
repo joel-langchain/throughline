@@ -416,7 +416,8 @@ takes to resume.
 
 From GitHub: Actions, "Kill switch", Run workflow, then pick `on`, `off`, or
 `status`. It needs two repository secrets, `THROUGHLINE_DEPLOYMENT_URL` and
-`THROUGHLINE_DEPLOYMENT_KEY` (a LangSmith key that can write to the deployment).
+`THROUGHLINE_DEPLOYMENT_KEY` (a LangSmith service key for the deployment's workspace;
+the Viewer role is enough).
 From a terminal, with the same two values exported as above:
 
 ```bash

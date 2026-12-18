@@ -7,9 +7,8 @@ name: Kill switch
 #
 # Needs two repository secrets:
 #   THROUGHLINE_DEPLOYMENT_URL  the deployment's API URL (https://...us.langgraph.app)
-#   THROUGHLINE_DEPLOYMENT_KEY  a LangSmith key for the deployment's workspace that
-#                               can write to the deployment (the fill-costs key is
-#                               read-only, so it cannot be used here)
+#   THROUGHLINE_DEPLOYMENT_KEY  a LangSmith service key for the deployment's
+#                               workspace; the Viewer role is enough to set the flag
 # Only people with write access to the repository can run it.
 
 on:
