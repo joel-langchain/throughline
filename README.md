@@ -284,6 +284,17 @@ Using what happens in real runs to make the system better over time.
   whose key signals fail (no report, search refused, nothing archived, broken
   citations, delivery failed) posts a short alert to the report's Slack channel
   saying what happened.
+- **Trend alerts** — a slow slide passes every single run. A fourth graph,
+  `trends`, runs on Monday at 12:00 UTC, after the costs are filled in. It reads
+  the dashboard's `data/index.json` and posts one Slack message when a score has
+  been worse than usual for the last three reports: source quality, claims backed
+  by a second source, groundedness, citation integrity, source recency, voice,
+  cost, or run time. "Usual" is the median of up to eight reports before those
+  three. All three must be worse, and their average worse by at least 0.1 (a
+  quarter for cost and run time), so one bad week or a small wobble does not
+  alert. It reads only, posts nothing when the scores are steady, and stops when
+  the kill switch is on. Replayed over the weeks so far, it alerts once, from
+  2 Nov to 16 Nov, when source quality fell from 0.58 to 0.18.
 
 **Next in this loop:** reuse via **assistants** (so
 others can spin up their own Throughline — their topics, sources, models,
@@ -453,6 +464,7 @@ export LANGSMITH_API_KEY="..."
 uv run python scripts/create_cron.py            # weekly, Mon 05:00 UTC
 uv run python scripts/create_cron.py --weekday-scan   # Tue to Sat 06:00 UTC, search only
 uv run python scripts/create_cron.py --dream          # Sat 08:00 UTC, memory upkeep
+uv run python scripts/create_cron.py --trends         # Mon 12:00 UTC, trend alerts
 ```
 
 **Pause it (the kill switch).** A flag in the deployment's Store, checked before
@@ -681,13 +693,14 @@ _Done:_
   and can add a note on what was wrong or missing. Both land on that week's
   trace beside the automatic scores, through feedback links the run mints when it
   publishes. Weeks from 21 Dec on
+- [x] Trend alerts. A Monday check posts when a score has been worse than usual
+  for three reports in a row (source quality falling, cost rising), not only
+  when a single run fails
 
 _Next:_
 
 - [ ] LangSmith Engine on the weekly traces. Engine looks for repeated failures
   across runs and proposes fixes, which must pass the golden set before they merge
-- [ ] Trend alerts. Alert when a score drifts over several weeks (source quality
-  falling, cost rising), not only when a single run fails
 - [ ] Reuse via assistants — others configure their own Throughline (topics,
   sources, models, cadence) against the same deployment
 - [ ] Forecasting. Record predictions each week, score them against what happens,

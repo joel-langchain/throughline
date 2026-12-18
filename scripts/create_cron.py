@@ -22,6 +22,7 @@ Usage:
     uv run python scripts/create_cron.py --list               # show existing crons
     uv run python scripts/create_cron.py --weekday-scan       # Tue to Sat 06:00 UTC
     uv run python scripts/create_cron.py --dream              # Sat 08:00 UTC
+    uv run python scripts/create_cron.py --trends             # Mon 12:00 UTC
 """
 
 from __future__ import annotations
@@ -42,6 +43,10 @@ WEEKDAY_SCAN_SCHEDULE = "0 6 * * 2-6"
 # on Saturday after the weekday scan, well clear of the Monday run.
 DREAM_GRAPH_ID = "dream"
 DREAM_SCHEDULE = "0 8 * * 6"
+# Trend alerts (see throughline.trends): Monday after the costs are filled in
+# (fill-costs runs at 07:00 and 11:00 UTC), so the newest week has its cost.
+TRENDS_GRAPH_ID = "trends"
+TRENDS_SCHEDULE = "0 12 * * 1"
 # Static input — the same prompt a local run uses. Today's date is injected inside
 # the graph at run time (see agent.todays_date_middleware), so a cron created once
 # still dates each week's report and memory correctly.
@@ -103,6 +108,11 @@ def main() -> None:
         action="store_true",
         help=f"Schedule memory upkeep instead ('{DREAM_SCHEDULE}', Sat 08:00 UTC).",
     )
+    parser.add_argument(
+        "--trends",
+        action="store_true",
+        help=f"Schedule trend alerts instead ('{TRENDS_SCHEDULE}', Mon 12:00 UTC).",
+    )
     args = parser.parse_args()
 
     client = _client()
@@ -126,6 +136,12 @@ def main() -> None:
         assistant_id = _resolve_assistant_id(client, DREAM_GRAPH_ID)
         client.crons.create(assistant_id, schedule=DREAM_SCHEDULE, input={})
         print(f"Scheduled '{DREAM_GRAPH_ID}' (assistant {assistant_id}) — cron '{DREAM_SCHEDULE}'.")
+        return
+
+    if args.trends:
+        assistant_id = _resolve_assistant_id(client, TRENDS_GRAPH_ID)
+        client.crons.create(assistant_id, schedule=TRENDS_SCHEDULE, input={})
+        print(f"Scheduled '{TRENDS_GRAPH_ID}' (assistant {assistant_id}) — cron '{TRENDS_SCHEDULE}'.")
         return
 
     assistant_id = _resolve_assistant_id(client)

@@ -3,7 +3,8 @@
   "graphs": {
     "throughline": "./src/throughline/agent.py:agent",
     "weekday_scan": "./src/throughline/weekday_scan.py:graph",
-    "dream": "./src/throughline/dream.py:graph"
+    "dream": "./src/throughline/dream.py:graph",
+    "trends": "./src/throughline/trends.py:graph"
   },
   "python_version": "3.12"
 }
