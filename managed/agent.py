@@ -32,6 +32,7 @@ from throughline.agent import (  # noqa: E402
     todays_date_middleware,
     topic_researcher,
 )
+from throughline.control import kill_switch_middleware  # noqa: E402
 from throughline.models import strong_model  # noqa: E402
 from throughline.tools import scan_ai_week  # noqa: E402
 
@@ -46,6 +47,7 @@ def agent(runtime):
         subagents=[topic_researcher, citation_verifier, final_pass_reviewer],
         permissions=editor_permissions,
         middleware=[
+            kill_switch_middleware,
             reset_search_outage_middleware,
             reset_run_meter_middleware,
             todays_date_middleware,

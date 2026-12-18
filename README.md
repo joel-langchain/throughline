@@ -407,6 +407,29 @@ export LANGSMITH_API_KEY="..."
 uv run python scripts/create_cron.py            # weekly, Mon 05:00 UTC
 ```
 
+**Pause it (the kill switch).** A flag in the deployment's Store, checked before
+the run does anything else. While it is on, each scheduled run ends at once: no
+search, no model call, no report, nothing published, and no change to memory or
+site ratings. It posts one line to Slack, "Throughline is paused, no report this
+week." The cron and the deployment stay as they are, so turning it off is all it
+takes to resume.
+
+From GitHub: Actions, "Kill switch", Run workflow, then pick `on`, `off`, or
+`status`. It needs two repository secrets, `THROUGHLINE_DEPLOYMENT_URL` and
+`THROUGHLINE_DEPLOYMENT_KEY` (a LangSmith key that can write to the deployment).
+From a terminal, with the same two values exported as above:
+
+```bash
+uv run python scripts/kill_switch.py status
+uv run python scripts/kill_switch.py on --reason "Away over Christmas"
+uv run python scripts/kill_switch.py off
+```
+
+If the flag cannot be read, the run goes ahead and logs why. Two stops do not
+depend on the Store: delete the cron (`create_cron.py` recreates it), or revoke
+the Gateway key the deployment uses for model calls, after which every model
+call fails at once.
+
 ## Deploy on LangSmith Managed Agents (beta)
 
 A second route, in [`managed/`](managed/): the same agent on
@@ -639,6 +662,10 @@ _Already in place:_
   writes, not just that week's score
 - [x] 11 Limits, in part. A model call budget per subagent task, and an alert
   over $15
+- [x] 12 Kill switch. A pause flag the run checks before anything else, set from
+  a GitHub workflow or a script, with a test that a paused run makes no model
+  call and publishes nothing. Deleting the cron and revoking the Gateway key are
+  documented as the stops that do not depend on it
 
 _Next:_
 
@@ -659,9 +686,6 @@ _Next:_
   into LangSmith, where they are added to requests on the way out (Tool Gateway)
 - [ ] 11 Limits. A hard spend cap enforced outside the agent (LLM Gateway), not
   only an alert after the fact
-- [ ] 12 Kill switch. One documented way to stop it, by revoking its key or
-  blocking it at the gateway, and a test that it really stops the next scheduled
-  run
 - [ ] 09 Improvements is the Engine item in Loop 4
 
 ## Notes on safety
