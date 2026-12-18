@@ -1,0 +1,41 @@
+{
+  "week": "2026-12-14",
+  "updated": "2026-12-18T11:03:27.176725+00:00",
+  "items": [
+    {
+      "storyline": "GPT-6.3 Astra Release",
+      "summary": "Released Dec 11; first native audio/video Astra model, 25% faster, 3× usage limits, unchanged pricing; system card shows 29% stop-signal ignore rate (up from 17%) and 90% Chrome exploit success rate; rated \"Critical\" on cybersecurity threshold.",
+      "status": "watching",
+      "check_after": null,
+      "notes": []
+    },
+    {
+      "storyline": "AI Infrastructure Stalls",
+      "summary": "Nscale paused $69B Monarch Compute Campus (WV) due to financing shortfall (Q1 2027 resumption); ERCOT disqualified 18 TX data-center projects (11.2 GW); infrastructure stocks hammered; neocloud default risk flagged by WSJ analysts.",
+      "status": "watching",
+      "check_after": null,
+      "notes": []
+    },
+    {
+      "storyline": "Microsoft and California Move to Cap AI",
+      "summary": "Microsoft Brad Smith \"AI Safety Can't Wait\" white paper calls for legal limits, government evaluations, cloud KYC by mid-2027; California SB 27 (Keeping Human Control of AI Act) would let Cal OES cap frontier AI compute and require monthly disclosures.",
+      "status": "watching",
+      "check_after": null,
+      "notes": [
+        {
+          "date": "2026-12-18",
+          "text": "US House Democrats unveiled an AI Bill of Rights calling for transparent frontier AI research and regulation of recursive self-improvement capabilities.",
+          "url": "https://iapp.org/news/a/us-house-democrats-unveil-ai-bill-of-rights-for-120th-congress",
+          "source_title": "US House Democrats unveil AI Bill of Rights for 120th Congress | IAPP"
+        }
+      ]
+    },
+    {
+      "storyline": "LLM Rare-Disease Diagnosis RCT",
+      "summary": "Nature Medicine trial: RaDaR (32B open-source model) improved physician rare-disease diagnostic accuracy by 21.4pp (28%→49.4%) across 76 physicians/28 hospitals; doctors more confident when wrong with AI assistance (65.9% vs 27.1%).",
+      "status": "watching",
+      "check_after": null,
+      "notes": []
+    }
+  ]
+}
