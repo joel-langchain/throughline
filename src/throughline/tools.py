@@ -19,17 +19,20 @@ first such refusal stops search for the rest of the run, in code, and the tools
 say so in words the model is told to act on.
 """
 
+import asyncio
 import os
 import re
+from datetime import UTC, datetime
 from urllib.parse import urlparse
 
-from langchain_core.tools import tool
+from langchain.tools import ToolRuntime
+from langchain_core.tools import StructuredTool, tool
 from requests import Session
 from requests.adapters import HTTPAdapter, Retry
 from tavily import TavilyClient
 from tavily.errors import ForbiddenError, InvalidAPIKeyError, MissingAPIKeyError
 
-from throughline import site_ratings
+from throughline import scan_days, site_ratings
 from throughline.config import (
     DROPPED_DOMAINS as _DROPPED_DOMAINS,
 )
@@ -124,7 +127,7 @@ def _describe(exc: Exception) -> str:
     return _KEY_LIKE.sub("tvly-…", f"{type(exc).__name__}: {exc}")[:200]
 
 
-def _search(query: str, max_results: int) -> dict:
+def _search(query: str, max_results: int, days: int = 7) -> dict:
     """One recent-news search; the single place both tools call Tavily from."""
     global _outage
     if _outage is not None:
@@ -133,7 +136,7 @@ def _search(query: str, max_results: int) -> dict:
         # No exclude_domains: Tavily drops excluded results without filling the
         # slots, so fewer usable results come back. Unwanted domains are
         # dropped after the search instead (see _DROPPED_DOMAINS).
-        return _client().search(query, max_results=max_results, topic="news", days=7)
+        return _client().search(query, max_results=max_results, topic="news", days=days)
     except _FATAL_SEARCH_ERRORS as exc:
         _outage = _describe(exc)
         raise SearchUnavailable(_outage) from exc
@@ -171,34 +174,29 @@ def _domain_in(url: str, domains: frozenset[str]) -> bool:
     return any(host == d or host.endswith("." + d) for d in domains)
 
 
-@tool
-def scan_ai_week(extra_query: str = "") -> str:
-    """Scan the week's AI writing to discover what people are talking about.
+def scan_entries(seeds: list[str], days: int = 7) -> tuple[list[dict], str | None]:
+    """Run the scan searches. Returns the entries in order, or a stop message.
 
-    Runs several broad recent-news searches and returns a deduplicated list of
-    headlines with URLs and snippets. Use this ONCE up front to cluster the week
-    into topics that emerge from the data. Optionally pass `extra_query` to probe
-    a specific angle. Does not go deep — that is the researchers' job.
+    An entry is an item (``url``, ``title``, ``snippet``, ``reputable``) or a
+    failed seed (``failed``, ``error``). Duplicates, press releases, and
+    non-sources are dropped. The stop message is set when search is refused
+    for the rest of the run. Shared by the Monday scan and the weekday scan.
     """
-    seeds = list(_SCAN_SEEDS)
-    if extra_query.strip():
-        seeds.append(extra_query.strip())
-
     seen: set[str] = set()
-    lines: list[str] = []
+    entries: list[dict] = []
     for seed in seeds:
         try:
-            res = _search(seed, max_results=6)
+            res = _search(seed, max_results=6, days=days)
         except SearchUnavailable as exc:
             # The researchers cannot search either, so a partial scan would only
             # send them off to fail. Stop the week here; the run reports it.
-            return (
+            return entries, (
                 f"STOP: {_unavailable(exc)} The researchers cannot search either, so "
                 "do not delegate research and do not write a report. The run reports "
                 "the outage itself."
             )
         except Exception as exc:  # keep scanning even if one seed fails
-            lines.append(f"[search failed for '{seed}': {exc}]")
+            entries.append({"failed": seed, "error": str(exc)})
             continue
         for item in res.get("results", []):
             url = item.get("url", "")
@@ -207,14 +205,84 @@ def scan_ai_week(extra_query: str = "") -> str:
             if _domain_in(url, _DROPPED_DOMAINS):
                 continue  # drop press releases and non-sources before they are seen
             seen.add(url)
-            title = item.get("title", "").strip()
-            snippet = (item.get("content", "") or "").strip().replace("\n", " ")
-            tag = " [reputable]" if _domain_in(url, _REPUTABLE_DOMAINS) else ""
-            lines.append(f"- {title}{tag}\n  {url}\n  {snippet[:280]}")
+            entries.append(
+                {
+                    "url": url,
+                    "title": item.get("title", "").strip(),
+                    "snippet": (item.get("content", "") or "").strip().replace("\n", " ")[:280],
+                    "reputable": _domain_in(url, _REPUTABLE_DOMAINS),
+                }
+            )
+    return entries, None
 
+
+def _with_saved_days(entries: list[dict], days: list[list[dict]]) -> list[dict]:
+    """Mix the saved weekday items into this scan's items (see scan_days.merge)."""
+    if not any(days):
+        return entries
+    failed = [e for e in entries if "failed" in e]
+    own = [e for e in entries if "failed" not in e]
+    return failed + scan_days.merge(own, days)
+
+
+def _scan_text(entries: list[dict]) -> str:
+    lines: list[str] = []
+    found = 0
+    for e in entries:
+        if "failed" in e:
+            lines.append(f"[search failed for '{e['failed']}': {e['error']}]")
+            continue
+        found += 1
+        tag = " [reputable]" if e.get("reputable") else ""
+        lines.append(f"- {e['title']}{tag}\n  {e['url']}\n  {e['snippet']}")
     if not lines:
         return "No results found. Try again or pass a different extra_query."
-    return f"Found {len(seen)} recent items across the week:\n\n" + "\n".join(lines)
+    return f"Found {found} recent items across the week:\n\n" + "\n".join(lines)
+
+
+def _seeds(extra_query: str) -> list[str]:
+    seeds = list(_SCAN_SEEDS)
+    if extra_query.strip():
+        seeds.append(extra_query.strip())
+    return seeds
+
+
+def _today() -> datetime:
+    return datetime.now(UTC)
+
+
+def _store_of(runtime) -> object:
+    return getattr(runtime, "store", None) if runtime is not None else None
+
+
+def _scan_ai_week(extra_query: str = "", runtime: ToolRuntime = None) -> str:
+    """Scan the week's AI writing to discover what people are talking about.
+
+    Runs several broad recent-news searches and returns a deduplicated list of
+    headlines with URLs and snippets. Use this ONCE up front to cluster the week
+    into topics that emerge from the data. Optionally pass `extra_query` to probe
+    a specific angle. Does not go deep — that is the researchers' job.
+    """
+    entries, stop = scan_entries(_seeds(extra_query))
+    if stop:
+        return stop
+    days = scan_days.saved_days(_store_of(runtime), _today().date())
+    return _scan_text(_with_saved_days(entries, days))
+
+
+async def _ascan_ai_week(extra_query: str = "", runtime: ToolRuntime = None) -> str:
+    entries, stop = await asyncio.to_thread(scan_entries, _seeds(extra_query))
+    if stop:
+        return stop
+    days = await scan_days.asaved_days(_store_of(runtime), _today().date())
+    return _scan_text(_with_saved_days(entries, days))
+
+
+# Sync and async bodies, so a deployment reads the saved days with the async
+# Store API. The name, description, and arguments the model sees are unchanged.
+scan_ai_week = StructuredTool.from_function(
+    func=_scan_ai_week, coroutine=_ascan_ai_week, name="scan_ai_week"
+)
 
 
 @tool
