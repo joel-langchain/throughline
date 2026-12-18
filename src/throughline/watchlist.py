@@ -139,6 +139,11 @@ class StorylineCheck(BaseModel):
     source: int | None = Field(
         default=None, description="If changed: the number of the story that reports it."
     )
+    shared_name: str = Field(
+        default="",
+        description="If changed: the name of the company, product, model, bill, or event "
+        "that appears in both the storyline and that story, copied exactly as it is written.",
+    )
     check_after: date | None = Field(
         default=None,
         description="A date to look again, only when a story names a coming event on this "
@@ -166,7 +171,9 @@ right answer.
 
 Rules:
 - Mark changed only when you can give the number of the story that reports the \
-development, and that story names something the storyline's summary names.
+development, and that story names something the storyline's summary names. Give \
+that name as shared_name, copied exactly. A general word such as AI, safety, bill, \
+Congress, or data centre is not a name.
 - Write the note as one plain sentence of what happened, with no opinion and no \
 adjectives of your own.
 - Set check_after only when a story names a date for a coming event on that \
@@ -188,11 +195,37 @@ def check_prompt(watchlist: dict, stories: list[dict], today: date) -> str:
     return "\n".join(lines)
 
 
+# Words that appear in many storylines and stories, so sharing one does not show
+# that a story is about the same storyline.
+GENERIC_NAMES = frozenset(
+    {
+        "ai", "us", "u.s.", "uk", "eu", "the", "bill", "bills", "act", "law", "laws",
+        "rule", "rules", "model", "models", "safety", "data", "data centre", "data center",
+        "congress", "senate", "house", "state", "states", "federal", "government",
+        "regulation", "regulators", "policy", "agent", "agents", "chip", "chips",
+        "compute", "research", "study", "report", "frontier", "llm", "llms", "lab", "labs",
+        "company", "companies", "startup", "democrats", "republicans", "white house",
+    }
+)
+
+
+def names_match(name: str, item: dict, story: dict) -> bool:
+    """True when ``name`` is specific and appears in both the storyline and the story."""
+    name = " ".join((name or "").split())
+    if len(name) < 3 or name.lower() in GENERIC_NAMES:
+        return False
+    pattern = re.compile(r"(?<!\w)" + re.escape(name) + r"(?!\w)", re.IGNORECASE)
+    storyline = f"{item.get('storyline', '')} {item.get('summary', '')}"
+    story_text = f"{story.get('title', '')} {story.get('snippet', '')}"
+    return bool(pattern.search(storyline) and pattern.search(story_text))
+
+
 def apply(watchlist: dict, result: HeartbeatCheck, stories: list[dict], today: date) -> list[dict]:
     """Apply a check to the list in place. Returns the changes worth a post.
 
-    A change counts only with a note and the number of a real story, so every
-    note links to one of the day's search results. Check-back dates outside the
+    A change counts only with a note, the number of a real story, and a specific
+    name found in both the storyline and that story, so every note links to one of
+    the day's search results and a story on the same broad topic does not count. Check-back dates outside the
     next 30 days are ignored. A storyline checked on its check-back date has the
     date cleared unless the check sets a new one.
     """
@@ -214,6 +247,8 @@ def apply(watchlist: dict, result: HeartbeatCheck, stories: list[dict], today: d
         if not (check.changed and note and source and 1 <= source <= len(stories)):
             continue
         story = stories[source - 1]
+        if not names_match(check.shared_name, item, story):
+            continue
         entry = {
             "date": today.isoformat(),
             "text": note,
