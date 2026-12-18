@@ -190,6 +190,22 @@ keeps as many items as Monday found on its own. So the week is not one Monday
 snapshot, and the editor's input is no longer than before. With no saved days the
 scan is exactly what it was.
 
+**The heartbeat.** After the weekday scan saves its day, the same run checks the
+storylines from the latest report (the newest week in the coverage ledger). One
+Haiku call reads the day's stories against that list and marks a storyline as
+moved only when a story names something its summary names, such as the same
+company, product, bill, or event. A story on the same broad topic does not count.
+It can also set a date to check back, such as a vote or a launch, at most 30 days
+ahead; on that date the run searches for the storyline by name before the check.
+When a storyline moves, it posts one short mid-week note to Slack and adds the dated
+note, with its source link, to the watch list. The list is saved in the Store and
+published to the dashboard as `data/watching.json`, which the dashboard shows as
+"What we're watching". On a quiet day it posts nothing and publishes nothing. A new
+Monday report starts the list again, keeping only items still waiting on a
+check-back date. The notes come from web pages, so the dashboard shows them as plain
+text and links only to https addresses. It does not touch the Monday run or the
+coverage ledger. The kill switch stops it too.
+
 **Nothing one failure can kill.** An unattended run has nobody to retry it, and a
 tool call that raises is fatal to the whole graph — the exception climbs out of
 the subagent, through the editor's delegation, and ends the run with no report.
@@ -587,6 +603,9 @@ _Done:_
 - [x] Weekday scan. A search-only run Tuesday to Saturday saves the past day's
   stories, and the Monday scan mixes them in at its usual size, so the week is
   not one snapshot
+- [x] Heartbeat. The weekday run also checks the latest report's storylines,
+  posts a mid-week note only when one moves, and keeps a watch list on the
+  dashboard
 - [x] Slack delivery
 - [x] Slack summary (lede + ranked headlines) with the full report in-thread
 - [x] Resilience — search transport retries (incl. 429/5xx), searches that fail
@@ -677,6 +696,10 @@ _Already in place:_
   a GitHub workflow or a script, with a test that a paused run makes no model
   call and publishes nothing. Deleting the cron and revoking the Gateway key are
   documented as the stops that do not depend on it
+- [x] 05 Heartbeat. The weekday scan checks the latest report's storylines, can
+  set its own date to check back (such as after a vote or a launch), and posts a
+  short mid-week note only when a storyline moves. The watch list and its notes
+  show on the dashboard as "What we're watching"
 
 _Next:_
 
@@ -686,10 +709,6 @@ _Next:_
 - [ ] 02 Memory upkeep (dreaming). A scheduled pass reads the week's traces and
   reader feedback and tidies memory. It closes storylines that have ended and
   drops notes that contradict newer ones
-- [ ] 05 Heartbeat. The weekday scan also checks the tracked storylines and can
-  schedule its own follow-up, such as checking back after a ruling or a launch
-  date. It posts a short mid-week note only when a storyline changes enough to
-  matter
 - [ ] 04 Triggers. Ask it in Slack to look into a story, which starts a run on
   that question. This overlaps with Chat with the week
 - [ ] 10 Identity. Register it in the Agent Registry with an owner and separate

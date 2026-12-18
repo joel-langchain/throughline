@@ -405,6 +405,34 @@ def publish_run(
     return outcome
 
 
+# --- the watch list (heartbeat) ---------------------------------------------------
+
+WATCHING_PATH = "data/watching.json"
+
+
+def publish_watching(payload: dict) -> str:
+    """Write the heartbeat's watch list to the dashboard. Returns what happened; never raises.
+
+    Only ``data/watching.json`` changes. "published", "skipped" (not configured),
+    or "failed" (see the [publish] log).
+    """
+    token = os.environ.get("SITE_GITHUB_TOKEN", "").strip()
+    repo = os.environ.get("SITE_REPO", "").strip()
+    branch = os.environ.get("SITE_BRANCH", "site").strip() or "site"
+    if not token or not repo:
+        _log("skipped: no dashboard configured (set SITE_GITHUB_TOKEN and SITE_REPO)")
+        return "skipped"
+    try:
+        _, sha = _read(repo, branch, WATCHING_PATH, token)
+        _write(repo, branch, WATCHING_PATH, token, payload, sha,
+               f"data: watch list {payload.get('updated', '')[:10]}")
+    except Exception as exc:  # noqa: BLE001 - the dashboard must not cost the heartbeat
+        _log(f"failed: {type(exc).__name__} writing the watch list to {repo}@{branch}")
+        return "failed"
+    _log(f"published: watch list to {repo}@{branch}")
+    return "published"
+
+
 # --- the same-day fill (scheduled job) -------------------------------------------
 
 
