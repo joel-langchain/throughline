@@ -50,7 +50,7 @@ from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.types import Command
 
-from throughline import budget, logic_check, site_ratings
+from throughline import budget, control, logic_check, site_ratings
 from throughline.citations import renumber as renumber_citations
 from throughline.config import (
     MAX_TOPICS,
@@ -861,10 +861,14 @@ class SiteRatingsMiddleware(AgentMiddleware):
         return result
 
     def after_agent(self, state, runtime):
+        if control.was_paused(state):
+            return None
         _kept(site_ratings.save(_store(runtime)))
         return None
 
     async def aafter_agent(self, state, runtime):
+        if control.was_paused(state):
+            return None
         _kept(await site_ratings.asave(_store(runtime)))
         return None
 
@@ -1031,7 +1035,13 @@ def renumber_citations_middleware(state, runtime) -> dict | None:
 
     Delivery, scoring, publishing, and the alert are all best-effort: none breaks the run or
     drops the report from state.
+
+    A run stopped by the kill switch (control.py) does none of this. It posts
+    one line to Slack and ends, so nothing is published or scored.
     """
+    if control.was_paused(state):
+        deliver_alert(control.SLACK_LINE)
+        return None
     files = state.get("files")
     update = renumber_report_in_files(files)
     final_body = update["files"][REPORT_PATH]["content"] if update else _report_body(files)
@@ -1091,6 +1101,8 @@ def build_agent(checkpointer=None, *, persistent_memory=False, review=True):
         permissions=editor_permissions,
         interrupt_on=report_review if review else None,
         middleware=[
+            # First, so a paused run stops before any other step runs.
+            control.kill_switch_middleware,
             reset_search_outage_middleware,
             reset_run_meter_middleware,
             todays_date_middleware,

@@ -1,0 +1,58 @@
+name: Kill switch
+
+# The button for the kill switch (src/throughline/control.py). Actions, "Kill
+# switch", Run workflow, then pick on, off, or status. "on" makes each scheduled
+# run end at once with one line in Slack; "off" lets the next one go ahead. The
+# cron and the deployment are not changed.
+#
+# Needs two repository secrets:
+#   THROUGHLINE_DEPLOYMENT_URL  the deployment's API URL (https://...us.langgraph.app)
+#   THROUGHLINE_DEPLOYMENT_KEY  a LangSmith key for the deployment's workspace that
+#                               can write to the deployment (the fill-costs key is
+#                               read-only, so it cannot be used here)
+# Only people with write access to the repository can run it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "on pauses the weekly run, off resumes it, status shows which"
+        type: choice
+        options: [status, "on", "off"]
+        default: status
+      reason:
+        description: "Why it is paused (optional, shown by status)"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kill-switch
+  cancel-in-progress: false
+
+jobs:
+  switch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --group deploy
+
+      - name: Set or show the flag
+        env:
+          LANGGRAPH_DEPLOYMENT_URL: ${{ secrets.THROUGHLINE_DEPLOYMENT_URL }}
+          LANGSMITH_API_KEY: ${{ secrets.THROUGHLINE_DEPLOYMENT_KEY }}
+          ACTION: ${{ inputs.action }}
+          REASON: ${{ inputs.reason }}
+        run: |
+          uv run python scripts/kill_switch.py "$ACTION" --reason "$REASON" | tee -a "$GITHUB_STEP_SUMMARY"
