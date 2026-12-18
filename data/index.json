@@ -1,6 +1,62 @@
 {
-  "updated": "2026-12-15T03:27:56+00:00",
+  "updated": "2026-12-18T11:14:34+00:00",
   "runs": [
+    {
+      "date": "2026-12-18",
+      "title": "Throughline — This Week in AI · 2026-12-18",
+      "published": true,
+      "held_reason": null,
+      "topics": [
+        {
+          "name": "Anthropic's 43,000-Agent Internal Workforce",
+          "status": "new"
+        },
+        {
+          "name": "Enterprise and Government Agent Deployments",
+          "status": "developing"
+        },
+        {
+          "name": "Anthropic's Claude Conjectures: AI-Generated Biology at Scale",
+          "status": "new"
+        },
+        {
+          "name": "Mistral vs. DeepSeek: Open-Weight Race Intensifies",
+          "status": "developing"
+        },
+        {
+          "name": "Google Adds Voice Models and a Cybersecurity Specialist to Gemini 4",
+          "status": "developing"
+        }
+      ],
+      "scores": {
+        "report_produced": 1.0,
+        "topic_count": 5.0,
+        "source_count": 20.0,
+        "search_available": 1.0,
+        "source_archive_ok": 1.0,
+        "search_failures": 0.0,
+        "subagent_failures": 0.0,
+        "topics_kept": 5.0,
+        "verification_flags": 3.0,
+        "final_pass_revisions": 2.0,
+        "claims_corroborated": 0.878,
+        "delivery_ok": 1.0,
+        "source_quality": 0.812,
+        "press_release_path": 1.0,
+        "source_recency": 1.0,
+        "groundedness": 1.0,
+        "citation_integrity": 1.0,
+        "voice": 1.0,
+        "dedup": 1.0,
+        "run_cost_usd": 1.87,
+        "within_budget": 1.0,
+        "tasks_capped": 1.0
+      },
+      "trace_id": "01a288d2-a22b-7a00-bbe7-0bb3aa0b2b49",
+      "cost_usd": null,
+      "cost_by_stage": null,
+      "duration_minutes": null
+    },
     {
       "date": "2026-12-14",
       "title": "Throughline — This Week in AI · December 14, 2026",
