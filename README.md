@@ -96,6 +96,11 @@ to the `memory/` folder either side of a run; on a deployment that same path is
 routed to a persistent `StoreBackend` (via a `CompositeBackend`) with **no change**
 to the agent's prompt or paths — see [Loop 3](#loop-3--the-event-loop).
 
+The ledger only grows, since the editor adds a week and removes nothing, and it
+stays in the editor's context for the whole run. So a weekly tidy pass
+(**memory upkeep**, in Loop 3) keeps it to the last six weeks as written plus one
+line per older storyline.
+
 ---
 
 ## Loop 2 — the verification loop
@@ -205,6 +210,22 @@ Monday report starts the list again, keeping only items still waiting on a
 check-back date. The notes come from web pages, so the dashboard shows them as plain
 text and links only to https addresses. It does not touch the Monday run or the
 coverage ledger. The kill switch stops it too.
+
+**Memory upkeep ("dreaming").** A third graph, `dream`, runs on Saturday at 08:00
+UTC and tidies the coverage ledger. It merges a week's second editions, sorts the
+weeks by date, and keeps the newest six weeks line for line. One Sonnet call folds
+the older weeks into storylines, one line each with the weeks it ran and where it
+last stood; when a later line updates an earlier one, only the later fact is kept.
+The lines are numbered, and the answer must place every line in exactly one
+storyline, or it is asked once more and then refused. The weeks of each storyline
+are worked out from its lines, not taken from the model. A storyline marked ENDED
+has concluded, or has had no line for eight weeks and does not continue in the
+recent weeks. At most 30 are kept. The old ledger is saved in the Store first (the
+last eight copies, in `("throughline", "memory_backups")`), and if any check or the
+model call fails the ledger is left as it was. It posts nothing and touches nothing
+else. On the ledger as of December 2026 it took 125 lines to 70, about a third
+shorter, and the size now stays about the same from week to week. The kill switch
+stops it too.
 
 **Nothing one failure can kill.** An unattended run has nobody to retry it, and a
 tool call that raises is fatal to the whole graph — the exception climbs out of
@@ -431,6 +452,7 @@ export LANGGRAPH_DEPLOYMENT_URL="https://<your-deployment>.us.langgraph.app"
 export LANGSMITH_API_KEY="..."
 uv run python scripts/create_cron.py            # weekly, Mon 05:00 UTC
 uv run python scripts/create_cron.py --weekday-scan   # Tue to Sat 06:00 UTC, search only
+uv run python scripts/create_cron.py --dream          # Sat 08:00 UTC, memory upkeep
 ```
 
 **Pause it (the kill switch).** A flag in the deployment's Store, checked before
@@ -606,6 +628,8 @@ _Done:_
 - [x] Heartbeat. The weekday run also checks the latest report's storylines,
   posts a mid-week note only when one moves, and keeps a watch list on the
   dashboard
+- [x] Memory upkeep. A Saturday pass keeps the coverage ledger to six recent weeks
+  plus one line per older storyline, with a backup and checks before it writes
 - [x] Slack delivery
 - [x] Slack summary (lede + ranked headlines) with the full report in-thread
 - [x] Resilience — search transport retries (incl. 429/5xx), searches that fail
@@ -696,6 +720,10 @@ _Already in place:_
   a GitHub workflow or a script, with a test that a paused run makes no model
   call and publishes nothing. Deleting the cron and revoking the Gateway key are
   documented as the stops that do not depend on it
+- [x] 02 Memory upkeep (dreaming). A Saturday pass tidies the coverage ledger. It
+  folds weeks older than six into one line per storyline, keeps the later fact
+  where lines disagree, and marks storylines that have ended. Every older line
+  must land in exactly one storyline, and the old ledger is backed up first
 - [x] 05 Heartbeat. The weekday scan checks the latest report's storylines, can
   set its own date to check back (such as after a vote or a launch), and posts a
   short mid-week note only when a storyline moves. The watch list and its notes
@@ -706,9 +734,8 @@ _Next:_
 - [ ] 01 Goal. Give it a standing goal in place of a weekly task, keeping a reader
   current on the storylines that matter. The weekly report becomes one output of
   that goal, and reader ratings measure it
-- [ ] 02 Memory upkeep (dreaming). A scheduled pass reads the week's traces and
-  reader feedback and tidies memory. It closes storylines that have ended and
-  drops notes that contradict newer ones
+- [ ] 02 Memory upkeep, part 2. Let the tidy pass also read the week's traces and
+  reader ratings, so what failed or what readers flagged shapes what memory keeps
 - [ ] 04 Triggers. Ask it in Slack to look into a story, which starts a run on
   that question. This overlaps with Chat with the week
 - [ ] 10 Identity. Register it in the Agent Registry with an owner and separate
