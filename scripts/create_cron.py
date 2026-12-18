@@ -20,6 +20,7 @@ Usage:
     uv run python scripts/create_cron.py                      # weekly, Mon 05:00 UTC
     uv run python scripts/create_cron.py --schedule "0 7 * * 1"
     uv run python scripts/create_cron.py --list               # show existing crons
+    uv run python scripts/create_cron.py --weekday-scan       # Tue to Sat 06:00 UTC
 """
 
 from __future__ import annotations
@@ -32,6 +33,10 @@ import sys
 # well before the start of the working day.
 DEFAULT_SCHEDULE = "0 5 * * 1"
 GRAPH_ID = "throughline"
+# The weekday scan (see throughline.weekday_scan): search only, Tuesday to
+# Saturday, after each day's news, so Monday can mix the saved days in.
+WEEKDAY_SCAN_GRAPH_ID = "weekday_scan"
+WEEKDAY_SCAN_SCHEDULE = "0 6 * * 2-6"
 # Static input — the same prompt a local run uses. Today's date is injected inside
 # the graph at run time (see agent.todays_date_middleware), so a cron created once
 # still dates each week's report and memory correctly.
@@ -58,19 +63,19 @@ def _client():
     return get_sync_client(url=url, api_key=os.getenv("LANGSMITH_API_KEY"))
 
 
-def _resolve_assistant_id(client) -> str:
+def _resolve_assistant_id(client, graph_id: str = GRAPH_ID) -> str:
     """Resolve the deployed assistant for our graph, falling back to the graph name.
 
     The default assistant usually shares its graph's name, but resolving the real
     id first makes the cron robust if that ever changes.
     """
     try:
-        assistants = client.assistants.search(graph_id=GRAPH_ID, limit=1)
+        assistants = client.assistants.search(graph_id=graph_id, limit=1)
     except Exception:  # noqa: BLE001 - best-effort; fall back to the graph name
-        return GRAPH_ID
+        return graph_id
     if assistants:
-        return assistants[0].get("assistant_id", GRAPH_ID)
-    return GRAPH_ID
+        return assistants[0].get("assistant_id", graph_id)
+    return graph_id
 
 
 def main() -> None:
@@ -83,6 +88,11 @@ def main() -> None:
     parser.add_argument(
         "--list", action="store_true", help="List existing crons and exit."
     )
+    parser.add_argument(
+        "--weekday-scan",
+        action="store_true",
+        help=f"Schedule the weekday scan instead ('{WEEKDAY_SCAN_SCHEDULE}', Tue to Sat 06:00 UTC).",
+    )
     args = parser.parse_args()
 
     client = _client()
@@ -93,7 +103,13 @@ def main() -> None:
             print("No crons found for this deployment.")
             return
         for cron in crons:
-            print(f"{cron.get('cron_id', '?')}  schedule={cron.get('schedule', '?')}")
+            print(f"{cron.get('cron_id', '?')}  assistant={cron.get('assistant_id', '?')}  schedule={cron.get('schedule', '?')}")
+        return
+
+    if args.weekday_scan:
+        assistant_id = _resolve_assistant_id(client, WEEKDAY_SCAN_GRAPH_ID)
+        client.crons.create(assistant_id, schedule=WEEKDAY_SCAN_SCHEDULE, input={})
+        print(f"Scheduled '{WEEKDAY_SCAN_GRAPH_ID}' (assistant {assistant_id}) — cron '{WEEKDAY_SCAN_SCHEDULE}'.")
         return
 
     assistant_id = _resolve_assistant_id(client)

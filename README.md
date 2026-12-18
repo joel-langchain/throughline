@@ -181,6 +181,15 @@ handled in `build_agent` — the prompt and paths stay identical:
   it too: a researcher left to guess the year searched for "… solution 2024" in
   2026.
 
+**The weekday scan.** A second graph in the same deployment, `weekday_scan`, runs
+Tuesday to Saturday at 06:00 UTC. It makes the Monday scan's searches over the past
+day and saves the results in the Store, one entry per day. It calls no model and
+posts nothing. On Monday the scan mixes the saved days into its own results, taking
+one item at a time from Monday's list and from each saved day, newest first, and
+keeps as many items as Monday found on its own. So the week is not one Monday
+snapshot, and the editor's input is no longer than before. With no saved days the
+scan is exactly what it was.
+
 **Nothing one failure can kill.** An unattended run has nobody to retry it, and a
 tool call that raises is fatal to the whole graph — the exception climbs out of
 the subagent, through the editor's delegation, and ends the run with no report.
@@ -405,14 +414,15 @@ SLACK_WEBHOOK_URL=https://hooks.slack.com/services/XXX/YYY/ZZZ
 export LANGGRAPH_DEPLOYMENT_URL="https://<your-deployment>.us.langgraph.app"
 export LANGSMITH_API_KEY="..."
 uv run python scripts/create_cron.py            # weekly, Mon 05:00 UTC
+uv run python scripts/create_cron.py --weekday-scan   # Tue to Sat 06:00 UTC, search only
 ```
 
 **Pause it (the kill switch).** A flag in the deployment's Store, checked before
 the run does anything else. While it is on, each scheduled run ends at once: no
 search, no model call, no report, nothing published, and no change to memory or
 site ratings. It posts one line to Slack, "Throughline is paused, no report this
-week." The cron and the deployment stay as they are, so turning it off is all it
-takes to resume.
+week." The weekday scan stops too. The crons and the deployment stay as they are,
+so turning it off is all it takes to resume.
 
 From GitHub: Actions, "Kill switch", Run workflow, then pick `on`, `off`, or
 `status`. It needs two repository secrets, `THROUGHLINE_DEPLOYMENT_URL` and
@@ -574,6 +584,9 @@ _Done:_
 - [x] Persistent-memory Store swap
 - [x] Headless in-graph output
 - [x] Scheduled weekly cron
+- [x] Weekday scan. A search-only run Tuesday to Saturday saves the past day's
+  stories, and the Monday scan mixes them in at its usual size, so the week is
+  not one snapshot
 - [x] Slack delivery
 - [x] Slack summary (lede + ranked headlines) with the full report in-thread
 - [x] Resilience — search transport retries (incl. 429/5xx), searches that fail
@@ -596,9 +609,6 @@ _Done:_
 
 _Next:_
 
-- [ ] Weekday scan. A short search-only run each weekday adds the day's stories
-  to a list the Monday run starts from, so the weekly scan is not one snapshot.
-  The Monday report does not change
 - [ ] Run on LangSmith Managed Agents. Port the editor and subagents to the
   managed agent format (instructions, skills, schedule, Slack channel) and run it
   beside the current deployment before switching
