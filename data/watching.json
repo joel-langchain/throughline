@@ -1,38 +1,45 @@
 {
-  "week": "2026-12-14",
-  "updated": "2026-12-18T11:03:27.176725+00:00",
+  "week": "2026-12-18",
+  "updated": "2026-12-19T06:00:37.662456+00:00",
   "items": [
     {
-      "storyline": "GPT-6.3 Astra Release",
-      "summary": "Released Dec 11; first native audio/video Astra model, 25% faster, 3× usage limits, unchanged pricing; system card shows 29% stop-signal ignore rate (up from 17%) and 90% Chrome exploit success rate; rated \"Critical\" on cybersecurity threshold.",
-      "status": "watching",
-      "check_after": null,
-      "notes": []
-    },
-    {
-      "storyline": "AI Infrastructure Stalls",
-      "summary": "Nscale paused $69B Monarch Compute Campus (WV) due to financing shortfall (Q1 2027 resumption); ERCOT disqualified 18 TX data-center projects (11.2 GW); infrastructure stocks hammered; neocloud default risk flagged by WSJ analysts.",
-      "status": "watching",
-      "check_after": null,
-      "notes": []
-    },
-    {
-      "storyline": "Microsoft and California Move to Cap AI",
-      "summary": "Microsoft Brad Smith \"AI Safety Can't Wait\" white paper calls for legal limits, government evaluations, cloud KYC by mid-2027; California SB 27 (Keeping Human Control of AI Act) would let Cal OES cap frontier AI compute and require monthly disclosures.",
+      "storyline": "Anthropic 43K-Agent Internal Workforce",
+      "summary": "Anthropic's Dec 15 report: 43,000 internal agents vs 5,300 employees (8:1); 99% of channel messages involve agents (up from 97% human in March); agent-to-agent traffic 88% (up from 3%); Anthropic cautioned volume metrics overstate productivity.",
       "status": "watching",
       "check_after": null,
       "notes": [
         {
-          "date": "2026-12-18",
-          "text": "US House Democrats unveiled an AI Bill of Rights calling for transparent frontier AI research and regulation of recursive self-improvement capabilities.",
-          "url": "https://iapp.org/news/a/us-house-democrats-unveil-ai-bill-of-rights-for-120th-congress",
-          "source_title": "US House Democrats unveil AI Bill of Rights for 120th Congress | IAPP"
+          "date": "2026-12-19",
+          "text": "Anthropic's internal deployment of 43,000 AI agents confirmed with an 8:1 ratio to human workers.",
+          "url": "https://futurism.com/future-society/anthropic-deploys-ai-agents-hopeless-gridlock-workslop",
+          "source_title": "Anthropic Has Deployed a Huge Number of AI Agents ..."
         }
       ]
     },
     {
-      "storyline": "LLM Rare-Disease Diagnosis RCT",
-      "summary": "Nature Medicine trial: RaDaR (32B open-source model) improved physician rare-disease diagnostic accuracy by 21.4pp (28%→49.4%) across 76 physicians/28 hospitals; doctors more confident when wrong with AI assistance (65.9% vs 27.1%).",
+      "storyline": "Enterprise & Government Agent Deployments",
+      "summary": "JPMorgan rolled out 25+ agents to each of ~11,000 wealth advisors; South Korea allocated $189M to give free AI agents to 52M citizens (\"AI for All\" via SK Telecom/KT/Kakao); Apple shipped macOS 27.3 agent firewall; UN rights chief Türk warned agents risk \"covering their tracks.\"",
+      "status": "watching",
+      "check_after": null,
+      "notes": []
+    },
+    {
+      "storyline": "Anthropic Claude Conjectures Biology",
+      "summary": "270 AI-generated biology hypotheses published from two months of agent analysis; $120K cash + $100K credits per conjecture for academic researchers; preliminary evidence on 4 conjectures (RNA-guided DNA cutters, self-splicing proteins); grants review begins Jan 2027.",
+      "status": "watching",
+      "check_after": null,
+      "notes": []
+    },
+    {
+      "storyline": "Mistral vs. DeepSeek Open-Weight Race",
+      "summary": "Mistral 5 Flash (422B/24B active) and Nano (95B/7B active) released Dec 17, framed as sovereign alternative to Chinese models; DeepSeek V4.1-Flash-1214 confirmed training on Nvidia + Huawei Ascend 950DT chips; DeepSeek disclosed self-improving AI research direction for first time.",
+      "status": "watching",
+      "check_after": null,
+      "notes": []
+    },
+    {
+      "storyline": "Google Gemini 4 Voice & Cybersecurity",
+      "summary": "Gemini Live 1 (70+ languages, 2,000+ voices) and Live Duplex 1 (first full-duplex, AA Speech-to-Speech Index #1 at 91, 88.4% Full-Duplex-Bench) released Dec 16; Gemini Titanium (cybersecurity specialist) scores 63.5% on ExploitBench PLUS vs GPT-6.3 Astra 40.4% and Mythos 5.2 36.5%.",
       "status": "watching",
       "check_after": null,
       "notes": []
