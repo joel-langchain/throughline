@@ -491,6 +491,17 @@ depend on the Store: delete the cron (`create_cron.py` recreates it), or revoke
 the Gateway key the deployment uses for model calls, after which every model
 call fails at once.
 
+### Spend cap
+
+The deployment's `LANGSMITH_API_KEY_GATEWAY` secret is the `throughline-gateway`
+service key (Governance Demos org, Demo workspace, Gateway Invoker role, no
+expiry), also kept in `~/.config/langsmith/env` as `THROUGHLINE_GATEWAY_KEY`.
+The Gateway policy `throughline-spend-cap`, scoped to that key only, blocks calls
+over $15 a day or $60 a month. A blocked call returns 402, and the run ends with
+a Slack alert naming the policy. To change a limit, edit the policy's rules in
+LLM Gateway, Policies. A policy's scope cannot be edited, so a new or rotated key
+needs a new policy.
+
 ## Deploy on LangSmith Managed Agents (beta)
 
 A second route, in [`managed/`](managed/): the same agent on
