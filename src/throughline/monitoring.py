@@ -314,7 +314,15 @@ def spend_signals(spend: object | None) -> list[Signal]:
     cost = float(getattr(spend, "cost_usd", 0.0))
     calls = int(getattr(spend, "calls", 0))
     capped = list(getattr(spend, "capped", []))
+    blocked = str(getattr(spend, "blocked", "") or "")
     return [
+        Signal(
+            "gateway_open",
+            0.0 if blocked else 1.0,
+            f"the LLM Gateway stopped the run's model calls ({blocked})"
+            if blocked
+            else "no model call was blocked by the LLM Gateway",
+        ),
         Signal("run_cost_usd", round(cost, 2), f"${cost:.2f} over {calls} model call(s)"),
         Signal(
             "within_budget",
@@ -362,6 +370,7 @@ ALERT_KEYS = (
     "source_archive_ok",
     "citation_integrity",
     "delivery_ok",
+    "gateway_open",
 )
 # Counts that help explain an alert when they are above zero.
 _CONTEXT_KEYS = ("search_failures", "subagent_failures")

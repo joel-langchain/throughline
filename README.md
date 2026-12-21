@@ -727,8 +727,11 @@ _Already in place:_
 - [x] 03 Human feedback. Reader notes from the dashboard, once reviewed, become
   notes the editor reads before the next report, so a correction changes how it
   writes, not just that week's score
-- [x] 11 Limits, in part. A model call budget per subagent task, and an alert
-  over $15
+- [x] 11 Limits. A model call budget per subagent task, an alert over $15, and a
+  hard cap outside the agent: the deployment calls models with its own LLM
+  Gateway key, and a spend policy on that key blocks calls over $15 a day or $60
+  a month. A blocked call ends the run with a Slack alert naming the policy,
+  instead of a silent failure
 - [x] 12 Kill switch. A pause flag the run checks before anything else, set from
   a GitHub workflow or a script, with a test that a paused run makes no model
   call and publishes nothing. Deleting the cron and revoking the Gateway key are
@@ -754,8 +757,6 @@ _Next:_
 - [ ] 10 Identity. Register it in the Agent Registry with an owner and separate
   environments. Move the Slack and GitHub tokens out of environment variables
   into LangSmith, where they are added to requests on the way out (Tool Gateway)
-- [ ] 11 Limits. A hard spend cap enforced outside the agent (LLM Gateway), not
-  only an alert after the fact
 - [ ] 09 Improvements is the Engine item in Loop 4
 
 ## Notes on safety

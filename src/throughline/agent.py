@@ -124,7 +124,7 @@ def todays_date_middleware(request) -> str:
 
 # Attached to every subagent spec below, so the researcher, verifier, and reviewer
 # know the date as well as the editor does.
-subagent_middleware = [todays_date_middleware]
+subagent_middleware = [todays_date_middleware, budget.gateway_block_middleware]
 
 
 # --- The research subagent -------------------------------------------------
@@ -1108,6 +1108,8 @@ def build_agent(checkpointer=None, *, persistent_memory=False, review=True):
             reset_search_outage_middleware,
             reset_run_meter_middleware,
             todays_date_middleware,
+            # A Gateway spend or rate block ends the run so its end step can alert.
+            budget.gateway_block_middleware,
             # Outside the guard, so a retried review is checked once.
             logic_check_middleware,
             # Outside the guard too, so only the verifier's final result is checked.

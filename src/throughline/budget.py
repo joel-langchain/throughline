@@ -101,6 +101,7 @@ class RunMeter:
     cost_usd: float = 0.0
     calls: int = 0
     capped: list[str] = field(default_factory=list)
+    blocked: str = ""
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def add(self, cost: float) -> None:
@@ -111,6 +112,10 @@ class RunMeter:
     def cap(self, task: str) -> None:
         with self.lock:
             self.capped.append(task)
+
+    def block(self, reason: str) -> None:
+        with self.lock:
+            self.blocked = self.blocked or reason
 
 
 # One meter per run, keyed by the run's id. Kept to the most recent few, since
@@ -323,3 +328,78 @@ VERIFIER_CLOSING = (
     "unless you found that its source says something different."
 )
 REVIEWER_CLOSING = f"{_BUDGET_SPENT} Stop checking and give your verdict now from what you have already read."
+
+
+# --- the hard cap: LLM Gateway policies --------------------------------------
+#
+# The limits above are counted inside the agent. The hard limit is a spend
+# policy on the deployment's own Gateway key, enforced by the LLM Gateway before
+# a call reaches the provider. A blocked call answers 402 (spend) or 429 (rate),
+# with "request blocked by gateway policies: <policy>" in the body. Left alone,
+# that error would end the editor before its end-of-run step, so the week would
+# fail with no Slack alert. The middleware below turns it into a plain answer,
+# which ends the agent; the end-of-run step then alerts with the policy's name.
+
+_GATEWAY_BLOCK = "request blocked by gateway policies"
+
+
+def gateway_block(exc: BaseException) -> str | None:
+    """The Gateway's reason when ``exc`` is a policy block, else None."""
+    status = getattr(exc, "status_code", None)
+    text = str(exc)
+    if status not in (402, 429) or _GATEWAY_BLOCK not in text:
+        return None
+    found = text[text.index(_GATEWAY_BLOCK) :]
+    return found.split('"', 1)[0].split("'", 1)[0].strip()[:200]
+
+
+class GatewayBlockMiddleware(AgentMiddleware):
+    """Ends an agent with a plain message when the LLM Gateway blocks its call.
+
+    Records the block on the run's meter, so the run's scores and its Slack alert
+    name the policy. Any other error is raised as before.
+    """
+
+    @property
+    def name(self) -> str:
+        return "GatewayBlock"
+
+    def _stopped(self, reason: str) -> ModelResponse:
+        meter().block(reason)
+        print(f"[budget] LLM Gateway blocked a model call: {reason}", flush=True)
+        return ModelResponse(
+            result=[
+                AIMessage(
+                    content=(
+                        f"Stopped: the LLM Gateway blocked model calls ({reason}). "
+                        "Every further call will be blocked too. Do not delegate or "
+                        "call any tool; end the run now."
+                    )
+                )
+            ]
+        )
+
+    def wrap_model_call(self, request, handler):
+        try:
+            return handler(request)
+        except GraphBubbleUp:
+            raise
+        except Exception as exc:
+            reason = gateway_block(exc)
+            if reason is None:
+                raise
+            return self._stopped(reason)
+
+    async def awrap_model_call(self, request, handler):
+        try:
+            return await handler(request)
+        except GraphBubbleUp:
+            raise
+        except Exception as exc:
+            reason = gateway_block(exc)
+            if reason is None:
+                raise
+            return self._stopped(reason)
+
+
+gateway_block_middleware = GatewayBlockMiddleware()
