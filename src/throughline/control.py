@@ -11,7 +11,7 @@ workflow on GitHub (Actions, Run workflow).
 
 If the flag cannot be read the run goes ahead and says so in the log. A Store
 fault should not cost a week's report. For a stop that does not depend on the
-Store, delete the cron or revoke the run's Gateway key (see the README).
+Store, delete the cron or revoke the run's Gateway key (see docs/deploy.md).
 """
 
 from __future__ import annotations
