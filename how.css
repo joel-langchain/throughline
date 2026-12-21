@@ -1,0 +1,89 @@
+/* How it works page. Uses the dashboard's tokens from style.css. */
+
+.how-hero { padding-bottom: 0; }
+@media (min-width: 960px) { .hero.how-hero { grid-template-columns: minmax(0, 1fr); } }
+.how-hero p { max-width: 70ch; }
+.how-hero h1 { font-size: 2.5rem; }
+@media (max-width: 520px) { .how-hero h1 { font-size: 2rem; } }
+
+.how-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; }
+.how-controls .btn { min-height: 44px; }
+.how-pick { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--ink-2); margin-right: 6px; }
+.how-pick select {
+  font: inherit; font-size: 16px; font-weight: 500; color: var(--ink);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 9px 12px; min-height: 44px;
+}
+.how-step { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* the diagrams may be wider than the text column */
+.how-bleed { width: min(1400px, calc(100vw - 32px)); position: relative; left: 50%; transform: translateX(-50%); }
+.how-diagram { padding: 12px; }
+.how-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.how-svg { display: block; width: 100%; height: auto; min-width: 1080px; }
+.how-svg.run { min-width: 960px; }
+.how-svg text { font-family: "Inter", system-ui, sans-serif; }
+
+.how-svg .lane { fill: var(--surface-2); }
+.how-svg .col { stroke: var(--grid); stroke-dasharray: 3 5; }
+.how-svg .t { fill: var(--ink); font-size: 15px; font-weight: 600; }
+.how-svg .s { fill: var(--ink-2); font-size: 13px; }
+.how-svg .a { fill: var(--muted); font-size: 12.5px; font-style: italic; }
+.how-svg .day text { fill: var(--ink); font-size: 15px; font-weight: 700; }
+
+.how-svg .box { fill: var(--surface); stroke: var(--axis); stroke-width: 1.3; transition: stroke 0.2s ease, stroke-width 0.2s ease, fill 0.2s ease; }
+.how-svg .box.main { fill: var(--wash); stroke: var(--accent-strong); stroke-width: 1.8; }
+.how-svg .box.mem { fill: var(--amber-wash); stroke: var(--amber-ink); stroke-width: 1.6; }
+.how-svg .box.ghost { fill: transparent; stroke: transparent; }
+.how-svg .box.dash { fill: transparent; stroke-dasharray: 6 5; }
+.how-svg .chip { fill: var(--surface); stroke: var(--grid); }
+.how-svg .hit { fill: transparent; }
+
+.how-svg .rail { stroke: var(--primary); stroke-width: 3; opacity: 0.75; transition: opacity 0.2s ease, stroke 0.2s ease; }
+.how-svg .rail.dotted { stroke-dasharray: 2 6; }
+.how-svg .mk-rail { fill: var(--primary); opacity: 0.75; }
+.how-svg .dot.w, .how-svg .key.w { fill: var(--primary); }
+.how-svg .dot.r, .how-svg .key.r { fill: var(--surface); stroke: var(--primary); stroke-width: 2.2; }
+.how-svg .dot { transform-box: fill-box; transform-origin: center; transition: opacity 0.2s ease; }
+
+.how-svg .arr { stroke: var(--ink-2); stroke-width: 1.6; fill: none; }
+.how-svg .arr.dashed { stroke-dasharray: 4 4; }
+.how-svg .mk-a { fill: var(--ink-2); }
+.how-svg .loop { stroke: var(--amber-ink); stroke-width: 1.8; fill: none; }
+.how-svg .mk-l { fill: var(--amber-ink); }
+
+/* clickable parts */
+.how-svg .node { cursor: pointer; outline: none; transition: opacity 0.25s ease; }
+.how-svg .node:hover .box, .how-svg .node:focus-visible .box { stroke: var(--accent); stroke-width: 2.4; }
+.how-svg .rail-label:hover .s, .how-svg .rail-label:focus-visible .s { fill: var(--link); }
+
+/* one part selected: it lights up, the rest steps back */
+.how-svg.focusing .node:not(.on) { opacity: 0.38; }
+.how-svg.focusing .rail:not(.on) { opacity: 0.18; }
+.how-svg.focusing .dot:not(.on) { opacity: 0.2; }
+.how-svg.focusing .loop:not(.on) { opacity: 0.3; }
+.how-svg .node.on .box { stroke: var(--accent); stroke-width: 3; }
+.how-svg .node.on .box.ghost { stroke: var(--accent); stroke-dasharray: 4 4; }
+.how-svg .rail-label.on .s { fill: var(--link); font-weight: 700; }
+.how-svg .rail.on { stroke: var(--accent-strong); opacity: 1; }
+.how-svg .dot.on.w { fill: var(--accent-strong); }
+.how-svg .dot.on.r { stroke: var(--accent-strong); }
+html.motion .how-svg .dot.on { animation: dotpulse 1.6s ease-in-out infinite; }
+@keyframes dotpulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.45); } }
+
+/* the explanation under each diagram */
+.how-explain { margin-top: 14px; display: grid; gap: 18px 32px; grid-template-columns: minmax(0, 1fr); min-height: 180px; }
+@media (min-width: 820px) { .how-explain { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+.how-explain .when { font-size: 13px; font-weight: 600; color: var(--link); margin: 0 0 4px; }
+.how-explain h3 { font-size: 1.35rem; line-height: 1.25; margin: 0 0 8px; }
+.how-explain p { margin: 0 0 10px; color: var(--ink-2); max-width: 68ch; }
+.how-explain .why { color: var(--ink); }
+.how-explain .facts-h { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 8px; }
+.how-explain ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.how-explain li { padding: 8px 12px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 15px; overflow-wrap: anywhere; }
+.how-explain li strong { font-variant-numeric: tabular-nums; }
+.how-explain li .quote { display: block; margin-top: 4px; font-size: 14px; color: var(--ink-2); }
+.how-explain .none { color: var(--muted); font-size: 14px; }
+html.motion .how-explain.swap > * { animation: rise 0.35s ease-out both; }
+
+#limits .tiles { margin-top: 4px; }
