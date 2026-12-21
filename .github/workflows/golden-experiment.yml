@@ -1,0 +1,70 @@
+name: Golden-set experiment
+
+# Records the golden set as an experiment in LangSmith, so the scores the CI
+# gate checks offline also show on the throughline-golden dataset, one
+# experiment per change. The offline gate in ci.yml still decides what merges;
+# this job only records.
+#
+# On a merge to main it first syncs the dataset from evals/golden.py, then
+# scores it. On a pull request that changes evals/ it scores the dataset as it
+# is on main with the branch's evaluators, without syncing, so the shared
+# dataset only ever reflects main. Deterministic evaluators only: no model
+# calls, no cost.
+#
+# Needs the LANGSMITH_EVALS_KEY repository secret: a Stable Demo key that can
+# run experiments and edit datasets. The LANGSMITH_API_KEY secret the other
+# jobs use is read-only on purpose, so it is not used here. Without the secret
+# the job skips with a notice instead of failing.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ["evals/**", ".github/workflows/golden-experiment.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: golden-experiment-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  experiment:
+    runs-on: ubuntu-latest
+    env:
+      LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_EVALS_KEY }}
+      LANGSMITH_TRACING: "false"
+    steps:
+      - name: Check for the key
+        id: key
+        run: |
+          if [ -z "$LANGSMITH_API_KEY" ]; then
+            echo "::notice::LANGSMITH_EVALS_KEY is not set, so no experiment was recorded."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.present == 'true'
+
+      - name: Install uv
+        if: steps.key.outputs.present == 'true'
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Install dependencies
+        if: steps.key.outputs.present == 'true'
+        run: uv sync --group dev
+
+      - name: Sync the dataset from golden.py
+        if: steps.key.outputs.present == 'true' && github.event_name != 'pull_request'
+        run: uv run python -m evals.build_dataset --sync
+
+      - name: Score the golden set
+        if: steps.key.outputs.present == 'true'
+        run: uv run python -m evals.run_evals

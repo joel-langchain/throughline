@@ -266,7 +266,9 @@ Using what happens in real runs to make the system better over time.
   clean report — so a change that quietly weakens the evals can't merge. Lint
   (ruff) and a `langgraph validate` job run alongside it. `main` is protected and
   changes land by PR with **auto-merge on green**, so the gate — not a human —
-  decides what reaches the deployment.
+  decides what reaches the deployment. A second workflow records each merge as
+  an experiment on the `throughline-golden` dataset in LangSmith, so the gate's
+  scores are visible there too.
 - **Tracing** — every run is traced end to end in LangSmith.
 - **Self-scoring runs** — a run that finishes is not a run that worked. Nobody
   watches the weekly run, and by the time anyone looks the report has already
@@ -344,7 +346,12 @@ them, so offline the gate only checks that no deterministic scorer fires on
 them; `THROUGHLINE_LIVE_EVALS=1 uv run pytest -k live` holds the logic scorers
 to the full contract with real calls. The richer LangSmith-tracked experiment
 (`uv run python -m evals.run_evals`, add `--with-judge` for the model scorers)
-still exists for history.
+records the same scores on the `throughline-golden` dataset in LangSmith. CI
+runs it too (`.github/workflows/golden-experiment.yml`): on every merge to main
+it syncs the dataset from `evals/golden.py` and records an experiment, and on a
+pull request that changes `evals/` it scores main's dataset with the branch's
+evaluators. Each experiment carries its commit and branch in its metadata. The
+job only records; the offline gate above decides what merges.
 
 The rest of the suite covers the parts that only fail in production: search
 resilience, the verbatim source archive, the typed subagent contracts, Slack
