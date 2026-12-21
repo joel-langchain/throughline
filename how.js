@@ -308,7 +308,7 @@
     return { date: data.date, run: data.files.get(data.date) || data.byDate.get(data.date) };
   }
 
-  function explain(box, part, id) {
+  function explain(box, part, id, animate = true) {
     const c = context();
     box.replaceChildren();
     const left = el("div");
@@ -339,7 +339,27 @@
         : "This part publishes nothing to the dashboard, so there is nothing week-specific to show."));
     }
     box.append(right);
-    if (MOTION) { box.classList.remove("swap"); void box.offsetWidth; box.classList.add("swap"); }
+    if (MOTION && animate) { box.classList.remove("swap"); void box.offsetWidth; box.classList.add("swap"); }
+  }
+
+  // Keep an explanation box as tall as its tallest step, so the page below it
+  // stays still while a diagram plays. Each step is laid out in a hidden copy of
+  // the box at the same width; the tallest sets the box's minimum height.
+  function steady(box, parts) {
+    const probe = box.cloneNode(false);
+    probe.removeAttribute("id");
+    probe.removeAttribute("aria-live");
+    probe.setAttribute("aria-hidden", "true");
+    probe.classList.remove("swap");
+    probe.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;width:${box.offsetWidth}px;min-height:0`;
+    box.parentElement.append(probe);
+    let tallest = 0;
+    for (const id of Object.keys(parts)) {
+      explain(probe, parts[id], id, false);
+      tallest = Math.max(tallest, Math.ceil(probe.getBoundingClientRect().height));
+    }
+    probe.remove();
+    box.style.minHeight = `${tallest}px`;
   }
 
   // highlight one part of a diagram and the memory it touches
@@ -409,7 +429,11 @@
       n.addEventListener("click", pick);
       n.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
     }
-    return { refresh: () => current && explain(box, parts[current], current), start: (id) => show(id) };
+    return {
+      refresh: () => current && explain(box, parts[current], current),
+      start: (id) => show(id),
+      fit: () => steady(box, parts),
+    };
   }
 
   // --- week picker and data -------------------------------------------------------------
@@ -424,7 +448,7 @@
   async function pickWeek(date, players) {
     data.date = date;
     if (!data.files.has(date)) data.files.set(date, await load(`data/runs/${date}.json`));
-    for (const p of players) p.refresh();
+    for (const p of players) { p.refresh(); p.fit(); }
   }
 
   async function init() {
@@ -463,6 +487,13 @@
     pick.addEventListener("change", () => pickWeek(pick.value, [week, run]));
     week.start("report");
     run.start("editor");
+
+    // size both boxes for the week shown, and again whenever the layout can change
+    const fit = () => { week.fit(); run.fit(); };
+    fit();
+    document.fonts?.ready.then(fit);
+    let resized = null;
+    window.addEventListener("resize", () => { clearTimeout(resized); resized = setTimeout(fit, 150); });
   }
 
   init();
