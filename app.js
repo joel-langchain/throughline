@@ -1150,11 +1150,11 @@ async function start() {
     document.getElementById("updated").textContent = `Last updated ${longDate(index.updated.slice(0, 10))}.`;
   }
   const latest = latestReport() || state.runs[state.runs.length - 1];
-  select(latest.date);
+  const shown = select(latest.date);
   if (latest.published) reportFor(latest.date).then((md) => renderHeroMap(latest, md)).catch(() => {});
   renderStatus();
   setInterval(renderStatus, 60000);
-  renderWatching().catch(() => {});
+  const watching = renderWatching().catch(() => {});
   reveal([...document.querySelectorAll("#reports > .section-label, #reports > h2, #reports > .lede, #reports > .disclaimer, #reports > .weeks, #reports > .card")]);
   reveal([...document.querySelectorAll("#analytics > .section-label, #analytics > h2, #analytics > .lede")]);
   reveal([...document.querySelectorAll(".tile")], (tile) => countUp(tile.querySelector(".value")));
@@ -1171,6 +1171,13 @@ async function start() {
     pending = setTimeout(renderCharts, 120);
   }).observe(document.getElementById("charts"));
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", renderCharts);
+
+  // Arriving from another page at #reports, #watching, or #analytics: the browser
+  // jumps before the report and watch list are drawn, so jump again once they are.
+  if (location.hash) Promise.allSettled([shown, watching]).then(() => {
+    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && !target.hidden) target.scrollIntoView({ behavior: "instant" });
+  });
 }
 
 start().catch((err) => {
