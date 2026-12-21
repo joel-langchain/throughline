@@ -778,15 +778,21 @@ _Already in place:_
   set its own date to check back (such as after a vote or a launch), and posts a
   short mid-week note only when a storyline moves. The watch list and its notes
   show on the dashboard as "What we're watching"
+- [x] 10 Identity, part 1. `throughline-prod` is in the Agent Registry with an
+  owner and its four environments. Scheduled runs trace to Production
+  (`throughline-prod-production`) and local runs to Local
+  (`throughline-prod-local`), so test runs no longer sit in a separate project
 
 _Next:_
 
 - [ ] 01 Goal. Give it a standing goal in place of a weekly task, keeping a reader
   current on the storylines that matter. The weekly report becomes one output of
   that goal, and reader ratings measure it
-- [ ] 10 Identity. Register it in the Agent Registry with an owner and separate
-  environments. Move the Slack and GitHub tokens out of environment variables
-  into LangSmith, where they are added to requests on the way out (Tool Gateway)
+- [ ] 10 Identity, part 2. Move the Slack and GitHub tokens out of environment
+  variables into LangSmith, where they are added to requests on the way out (Tool
+  Gateway). Waiting on Tool Gateway: it proxies MCP servers only, so this would
+  mean posting to Slack as a person instead of the bot and publishing through
+  GitHub's MCP tools. The Slack signing secret for asks stays a secret either way
 - [ ] 09 Improvements is the Engine item in Loop 4
 
 ## Notes on safety

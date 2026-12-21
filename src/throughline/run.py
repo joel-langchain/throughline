@@ -39,8 +39,10 @@ REPORTS_DIR = OUT_DIR / "reports"
 # Agent-side path prefix for persistent cross-week memory (deepagents convention).
 MEM_PREFIX = MEMORY_PREFIX
 
-# Default LangSmith project for this app's traces (overridable via env).
-TRACING_PROJECT = "throughline"
+# Local runs trace to the Local environment of the `throughline-prod` agent in
+# the Agent Registry; scheduled runs on the deployment trace to its Production
+# environment (`throughline-prod-production`). Overridable via env.
+TRACING_PROJECT = "throughline-prod-local"
 
 _STUB_COVERAGE = """# Throughline coverage ledger
 
@@ -130,8 +132,8 @@ def _configure_tracing() -> str:
     Tracing for a LangGraph app is automatic once the env vars are set, so this
     only fills in sensible defaults: if a LANGSMITH_API_KEY is available it
     enables tracing (unless explicitly disabled) and routes traces to the
-    ``throughline`` project. No key -> the run proceeds untraced. Returns a
-    one-line status for the console.
+    agent's Local environment project, ``throughline-prod-local``. No key -> the
+    run proceeds untraced. Returns a one-line status for the console.
     """
     if not os.getenv("LANGSMITH_API_KEY"):
         return "Tracing: off (set LANGSMITH_API_KEY in .env to trace to LangSmith)"
