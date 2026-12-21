@@ -1,6 +1,62 @@
 {
-  "updated": "2026-12-18T11:14:34+00:00",
+  "updated": "2026-12-21T05:13:38+00:00",
   "runs": [
+    {
+      "date": "2026-12-21",
+      "title": "Throughline — This Week in AI · 2026-12-21",
+      "published": true,
+      "held_reason": null,
+      "topics": [
+        {
+          "name": "DeepMind's Interpretability Chief Quits, Warns of \"AI Chernobyl\"",
+          "status": "new"
+        },
+        {
+          "name": "Decision Models: A New AI Category Quietly Claiming Agent Routing",
+          "status": "new"
+        },
+        {
+          "name": "Google Pays $1 Billion Over AI in Schools, EFF Launches Opt-Out Extension",
+          "status": "new"
+        },
+        {
+          "name": "Real-Time Multimodal AI: OpenAI and Google Race to Full-Duplex Video",
+          "status": "developing"
+        },
+        {
+          "name": "OpenAI Study: Researchers Track Only Half of What Their AI Agent Does",
+          "status": "developing"
+        }
+      ],
+      "scores": {
+        "report_produced": 1.0,
+        "topic_count": 5.0,
+        "source_count": 25.0,
+        "search_available": 1.0,
+        "source_archive_ok": 1.0,
+        "search_failures": 0.0,
+        "subagent_failures": 0.0,
+        "topics_kept": 6.0,
+        "verification_flags": 1.0,
+        "final_pass_revisions": 3.0,
+        "claims_corroborated": 0.972,
+        "delivery_ok": 1.0,
+        "source_quality": 0.895,
+        "press_release_path": 1.0,
+        "source_recency": 0.92,
+        "groundedness": 0.952,
+        "citation_integrity": 1.0,
+        "voice": 1.0,
+        "dedup": 1.0,
+        "run_cost_usd": 3.07,
+        "within_budget": 1.0,
+        "tasks_capped": 1.0
+      },
+      "trace_id": "01a296f8-94ad-7e90-9cff-9b44a88138a7",
+      "cost_usd": null,
+      "cost_by_stage": null,
+      "duration_minutes": null
+    },
     {
       "date": "2026-12-18",
       "title": "Throughline — This Week in AI · 2026-12-18",
@@ -53,9 +109,15 @@
         "tasks_capped": 1.0
       },
       "trace_id": "01a288d2-a22b-7a00-bbe7-0bb3aa0b2b49",
-      "cost_usd": null,
-      "cost_by_stage": null,
-      "duration_minutes": null
+      "cost_usd": 1.87,
+      "cost_by_stage": {
+        "topic-researcher": 0.36,
+        "editor": 0.8,
+        "citation-verifier": 0.15,
+        "final-pass-reviewer": 0.47,
+        "logic-check": 0.09
+      },
+      "duration_minutes": 10.7
     },
     {
       "date": "2026-12-14",
