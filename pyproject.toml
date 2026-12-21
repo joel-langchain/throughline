@@ -20,6 +20,10 @@ dependencies = [
     "langgraph>=1.3.3,<1.4",
     "langsmith>=0.12.4",  # client.traces (cost lookup); read_run/list_runs go after Jan 2027
     "python-dotenv",
+    # The /slack/events route (ask.py). The server ships it already; listed so
+    # the route imports in CI and locally. No upper bound: the platform's own
+    # langgraph-api decides the version.
+    "starlette>=0.40",
     "tavily-python",
 ]
 

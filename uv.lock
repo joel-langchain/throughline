@@ -1860,6 +1860,7 @@ dependencies = [
     { name = "langgraph" },
     { name = "langsmith" },
     { name = "python-dotenv" },
+    { name = "starlette" },
     { name = "tavily-python" },
 ]
 
@@ -1888,6 +1889,7 @@ requires-dist = [
     { name = "langgraph", specifier = ">=1.3.3,<1.4" },
     { name = "langsmith", specifier = ">=0.12.4" },
     { name = "python-dotenv" },
+    { name = "starlette", specifier = ">=0.40" },
     { name = "tavily-python" },
     { name = "uvicorn", marker = "extra == 'viz'", specifier = ">=0.30" },
 ]
