@@ -184,6 +184,25 @@ storyline within the next 30 days.
 - Return one check for every storyline id you were given."""
 
 
+def instructions() -> str:
+    """The check's system prompt: the standing goal, if any, then the rules.
+
+    The goal says why a mid-week note is worth sending. It does not change what
+    counts as a development: the rules still decide that, and say so.
+    """
+    from throughline import goal
+
+    section = goal.section()
+    if not section:
+        return INSTRUCTIONS
+    return (
+        section
+        + "\n\nThe rules below decide what counts as a change. The goal never lowers "
+        "that bar: a note about a storyline that did not move works against it.\n\n"
+        + INSTRUCTIONS
+    )
+
+
 def check_prompt(watchlist: dict, stories: list[dict], today: date) -> str:
     lines = [f"Today is {today.isoformat()}.", "", "Storylines:"]
     for item in watching(watchlist):

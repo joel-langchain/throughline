@@ -50,7 +50,7 @@ from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.types import Command
 
-from throughline import budget, control, logic_check, ratings, site_ratings
+from throughline import budget, control, goal, logic_check, ratings, site_ratings
 from throughline.citations import renumber as renumber_citations
 from throughline.config import (
     MAX_TOPICS,
@@ -565,6 +565,12 @@ EDITOR_PROMPT = EDITOR_PROMPT.replace("/memories/", MEMORY_PREFIX)
 EDITOR_PROMPT = EDITOR_PROMPT.replace(
     "<<TOPIC_RANGE>>", str(MIN_TOPICS) if MIN_TOPICS == MAX_TOPICS else f"{MIN_TOPICS}-{MAX_TOPICS}"
 )
+# The standing goal (goal.md) goes before the source standard, so the editor
+# reads what the report is for before how to write it. With none, unchanged.
+if goal.section():
+    EDITOR_PROMPT = EDITOR_PROMPT.replace(
+        "\nSOURCE STANDARD", "\n" + goal.section() + "\n\nSOURCE STANDARD", 1
+    )
 # Reviewed reader notes (reader_notes.md) go last; with none the prompt is unchanged.
 EDITOR_PROMPT += reader_notes_section()
 

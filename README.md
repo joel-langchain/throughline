@@ -442,6 +442,13 @@ branch and opens an issue. Keep, reword, or delete them and merge; the editor
 reads the merged notes at the end of its prompt from the next run (at most 20,
 300 characters each). With no notes the prompt is unchanged.
 
+Throughline's standing goal is in [goal.md](goal.md), under its `## Goal`
+heading. The editor, the heartbeat check, and the ask agent all read it, so the
+weekly report, the mid-week note, and answers in Slack work toward the same
+thing. The agent never writes it: edit it and merge, and the next run reads the
+new version (at most 1,200 characters). The heartbeat's rules still decide what
+counts as a change; the goal says why a note is worth sending.
+
 **Deliver to Slack** (optional). Add these as deployment secrets and each finished
 run posts a summary to the channel with the full report in its thread, and
 a plain-text teaser (title, first sentence, headlines, dashboard link) as the
@@ -794,6 +801,12 @@ _Already in place:_
   set its own date to check back (such as after a vote or a launch), and posts a
   short mid-week note only when a storyline moves. The watch list and its notes
   show on the dashboard as "What we're watching"
+- [x] 01 Goal. A standing goal in place of a weekly task: keep the reader current
+  on the AI storylines that matter. It lives in `goal.md`, changes only by pull
+  request, and the editor, the heartbeat, and asks all read it, so the weekly
+  report is one output of the goal. Reader ratings measure it: 👍 and 👎
+  reactions on the Slack posts, since the dashboard links went unused for
+  eighteen weeks
 - [x] 10 Identity, part 1. `throughline-prod` is in the Agent Registry with an
   owner and its four environments. Scheduled runs trace to Production
   (`throughline-prod-production`) and local runs to Local
@@ -801,11 +814,8 @@ _Already in place:_
 
 _Next:_
 
-- [ ] 01 Goal. Give it a standing goal in place of a weekly task, keeping a reader
-  current on the storylines that matter. The weekly report becomes one output of
-  that goal, and reader ratings measure it. Ratings come from 👍 and 👎 reactions
-  on the Slack posts, since the dashboard links went unused for eighteen weeks.
-  The goal itself, and an Engine goal on those ratings, are still to do
+- [ ] 01 Goal, part 2. An Engine goal on the reader ratings, so Engine looks for
+  changes that raise them. Waiting on Engine (see 09)
 - [ ] 10 Identity, part 2. Move the Slack and GitHub tokens out of environment
   variables into LangSmith, where they are added to requests on the way out (Tool
   Gateway). Waiting on Tool Gateway: it proxies MCP servers only, so this would

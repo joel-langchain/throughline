@@ -77,7 +77,7 @@ def _check_model():
 
 async def _check(wl: dict, stories: list[dict], today) -> watchlist.HeartbeatCheck:
     messages = [
-        ("system", watchlist.INSTRUCTIONS),
+        ("system", watchlist.instructions()),
         ("user", watchlist.check_prompt(wl, stories, today)),
     ]
     return await _check_model().ainvoke(messages)
