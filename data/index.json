@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T05:13:38+00:00",
+  "updated": "2026-12-21T16:47:13+00:00",
   "runs": [
     {
       "date": "2026-12-21",
@@ -53,9 +53,15 @@
         "tasks_capped": 1.0
       },
       "trace_id": "01a296f8-94ad-7e90-9cff-9b44a88138a7",
-      "cost_usd": null,
-      "cost_by_stage": null,
-      "duration_minutes": null
+      "cost_usd": 3.07,
+      "cost_by_stage": {
+        "topic-researcher": 1.67,
+        "editor": 1.05,
+        "logic-check": 0.09,
+        "citation-verifier": 0.21,
+        "final-pass-reviewer": 0.05
+      },
+      "duration_minutes": 13.7
     },
     {
       "date": "2026-12-18",
