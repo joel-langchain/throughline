@@ -9,20 +9,23 @@ Throughline is built as **four nested loops of agent engineering**, each one
 wrapping the last (framing from LangChain's
 [Art of Loop Engineering](https://www.langchain.com/blog/the-art-of-loop-engineering)).
 It's worth designing for all four from the start, even the ones you build later.
+Across all four it is also becoming a persistent agent: see
+[Persistent agent](#persistent-agent) at the end.
 
 | Loop | What it does | Status |
 | --- | --- | --- |
 | **1 · Agent loop** | Editor clusters the week into topics; parallel researchers gather sources; synthesise one cited report | ✅ built |
 | **2 · Verification loop** | Verifier checks claims against their sources, re-researches gaps, drops what can't be backed; deterministic citation numbering | ✅ built |
-| **3 · Event loop** | Deployed on LangGraph Platform; a weekly cron runs it unattended and delivers the report to Slack | ✅ live |
-| **4 · Improvement loop** | Golden-set evals gate every change in CI; every production run scores itself on quality and health, and posts a Slack alert when it needs a person; reuse via assistants next | 🛠 building |
+| **3 · Event loop** | Deployed on LangGraph Platform; a weekly cron runs it unattended, a weekday scan and heartbeat follow its storylines, readers can ask it questions in Slack, and each report goes to Slack and a public dashboard | ✅ live |
+| **4 · Improvement loop** | Golden-set evals gate every change in CI; every production run scores itself on quality and health, posts a Slack alert when it needs a person, and is rated by readers; reuse via assistants next | 🛠 building |
 
 ---
 
 ## Loop 1 — the agent loop
 
 The editor (a strong model) clusters the week's writing into the topics that
-emerge from the data, then delegates each to its own researcher **in parallel**,
+emerge from the data (between 4 and 6 by default, set in `sources.toml` with the
+scan seeds, which are phrased as news searches such as "AI regulation news"), then delegates each to its own researcher **in parallel**,
 each in an **isolated context**. Bulky raw search text is quarantined in each
 researcher's scratch folder so it never floods the editor's context. The archive
 is written **by the host, not the model**: a middleware captures each search
@@ -31,7 +34,8 @@ what the researcher actually saw rather than its retelling of it.
 
 ```mermaid
 flowchart TD
-    MEM[(Cross-week memory<br/>coverage ledger)] --> B
+    GOAL[(Standing goal<br/>goal.md)] --> B
+    MEM[(Cross-week memory<br/>coverage ledger,<br/>run checks, reader notes)] --> B
     A[Scan the week's<br/>AI writing] --> B{Editor clusters topics,<br/>tags NEW vs DEVELOPING,<br/>drops pure repeats}
     B --> R1[Researcher<br/>Topic 1]
     B --> R2[Researcher<br/>Topic 2]
@@ -53,10 +57,13 @@ flowchart TD
     HITL -->|yes| HR([Human review, opt-in<br/>approve · edit · reject<br/>else auto-approve])
     HITL -->|no| FP
     HR --> FP{Final-pass reviewer<br/>whole-report coherence,<br/>style + governance}
+    HR --> LC{Logic check<br/>figures, contradictions,<br/>headings}
+    HITL -->|no| LC
     FP -->|revise| S
+    LC -->|finding| S
     FP -->|approve| RN[Renumber citations in-graph<br/>to a global 1..N sequence]
     FP -->|approve| U[(Update memory<br/>for next week)]
-    RN --> D[Deliver: report.md,<br/>dated archive, Slack]
+    RN --> D[Deliver: report.md, dated archive,<br/>Slack post + teaser, dashboard]
     D --> SC[Score the run onto its trace<br/>report quality + run health]
     U -.->|next week| MEM
 ```
@@ -70,6 +77,18 @@ flowchart TD
    them (`sources.toml`).
 2. **No reworded press releases** — if a topic's only substance is a reworded
    announcement, the researcher returns `SKIP` and it doesn't go in the report.
+
+### The standing goal
+
+Throughline works toward one goal rather than a weekly task: keep the reader
+current on the AI storylines that matter. The goal is in [goal.md](../goal.md),
+under its `## Goal` heading, and says what "matters" and "current" mean. The
+editor reads it before the source rules, the heartbeat check reads it before
+its rules for what counts as a change, and the ask agent reads it before its
+memory, so the weekly report, the mid-week note, and answers in Slack aim at
+the same thing. The agent never writes it: it changes only by pull request, and
+it is capped at 1,200 characters so it cannot make the run noticeably longer.
+Reader ratings measure it (Loop 4). With no file, the prompts are unchanged.
 
 ### Cross-week memory (the agent's context)
 
@@ -91,6 +110,22 @@ stays in the editor's context for the whole run. So a weekly tidy pass
 (**memory upkeep**, in Loop 3) keeps it to the last six weeks as written plus one
 line per older storyline.
 
+Two more things reach the editor before it starts, so what went wrong before
+changes how it writes, not only that week's score:
+
+- **Run checks.** The same tidy pass writes a short "Run checks" section into the
+  ledger: for each of the last four reports, what the logic check flagged by
+  kind, the claims the verifier could not support, the subagents stopped by
+  their call budget, and how readers rated it, plus any problem seen in two or
+  more reports. It is built in code from the dashboard index, the traces, and
+  the ratings, with no model call (`run_checks.py`). The editor reads it first
+  and avoids repeating those problems.
+- **Reader notes.** Notes readers leave on the dashboard are public input, so
+  none reaches the editor unreviewed. A Friday job proposes new ones in
+  [reader_notes.md](../reader_notes.md) on a branch and opens an issue; the
+  maintainer keeps, rewords, or deletes them and merges. The merged notes go at
+  the end of the editor's prompt (at most 20, of up to 300 characters each).
+
 ---
 
 ## Loop 2 — the verification loop
@@ -99,7 +134,10 @@ Once researchers report back, the editor drops the `SKIP`s (the quality gate),
 then each kept topic is checked before it can reach the report:
 
 - **Citation verification** — a verifier subagent checks each kept topic's claims
-  against its quarantined sources. On a `FLAG`, it re-dispatches the researcher to
+  against its quarantined sources. It gets the topic's whole archive in one
+  message and grades every claim in one model call; on the largest recorded topic
+  (31 files) that took one call and $0.10, against 48 calls and $0.83 reading file
+  by file. An archive too big to send at once is still read file by file. On a `FLAG`, it re-dispatches the researcher to
   close the gap and re-verifies (a bounded re-research loop); any claim that still
   can't be backed is dropped.
 - **Corroboration per claim** — being in a source is not enough. The verifier
@@ -235,8 +273,54 @@ headlines, and the source count) and the **full report in that message's thread*
 so a channel other people are in gets one skimmable post a week and the discussion
 stays attached to it. Link unfurling is off: a report cites twenty-plus sources,
 and expanding them would bury the text and render untrusted web-search content
-into the channel. The report also lands in the run's LangSmith trace. See
-[Deploy your own](deploy.md#deploy-your-own) to set it up.
+into the channel. The thread's last reply is a plain-text teaser (title, first
+sentence, headlines, and a dashboard link), built in code with no model call,
+ready to paste into a post. Each message's Slack timestamp is saved in the Store
+with its run, so a reader's reaction can be traced back to that run (Loop 4).
+The report also lands in the run's LangSmith trace.
+
+**The dashboard.** Each finished run also publishes to a public, read-only
+[dashboard](https://joel-langchain.github.io/throughline/), a static site on the
+repo's `site` branch. The run writes the week's report, teaser, topics, scores,
+and rating links, and adds one line to the week index. Nothing on the page can
+start a run. A run whose alert fired is recorded as held, with the reason and no
+report, so a doubtful week never goes public unreviewed and a lost week shows as
+lost. Cost, cost by stage, and run time are only known once the trace has ended,
+so a scheduled job fills them in a few hours after the Monday run. See
+[Deploy your own](deploy.md#deploy-your-own) to set up Slack and the dashboard.
+
+**Asks from Slack.** Mentioning Throughline in its channel with a question
+("what is the latest on the EU AI Act delay?") starts a short research run, and
+the answer comes back in the same thread. Slack posts the mention to a custom
+`/slack/events` route on the deployment. The platform does not check its own
+API key on custom routes, so the route checks Slack's request signature and
+refuses anything unsigned, wrongly signed, or more than five minutes old; it
+answers Slack at once and runs the `ask` graph in the background, and Slack's
+retries are dropped so one mention is one run. One agent (the editor's model)
+searches recent news with the researchers' domain rules and answers in at most
+150 words with numbered sources. It sees the ledger's storylines and latest
+weeks, so it can say when the report last covered the story. Limits: at most 8
+model calls per ask, 5 asks a day, only from the report's channel, and none while
+the kill switch is on. An ask reads memory but writes nothing to it, the report,
+or the dashboard. The same route takes reader reactions (Loop 4).
+
+**The kill switch.** One flag in the deployment's Store, read before a run does
+anything else. While it is on, every scheduled graph ends at once: no search, no
+model call, no report, nothing published, and no change to memory or site
+ratings. The weekly run posts one line to Slack so a quiet Monday is explained.
+It is set from a GitHub workflow or `scripts/kill_switch.py`, and a test checks
+that a paused run makes no model call and publishes nothing. If the flag cannot
+be read the run goes ahead and logs it, since a Store fault should not cost a
+week. Deleting the cron and revoking the run's Gateway key are the stops that do
+not depend on the Store.
+
+**A spend cap outside the agent.** The call budget and the $15 alert (Loop 2)
+live inside the agent, so they cannot stop a bug in the agent itself. The
+deployment therefore calls models through the LangSmith LLM Gateway with its own
+key, and a spend policy on that key blocks calls over $15 a day or $60 a month.
+A blocked call returns an error naming the policy; a middleware turns it into an
+ended agent and a Slack alert that names the policy, instead of a failed run. See
+[Spend cap](deploy.md#spend-cap).
 
 ---
 
@@ -259,16 +343,33 @@ Using what happens in real runs to make the system better over time.
   decides what reaches the deployment. A second workflow records each merge as
   an experiment on the `throughline-golden` dataset in LangSmith, so the gate's
   scores are visible there too.
-- **Tracing** — every run is traced end to end in LangSmith.
+- **Tracing** — every run is traced end to end in LangSmith. `throughline-prod`
+  is in the Agent Registry with an owner and four environments: scheduled runs
+  trace to Production (`throughline-prod-production`) and local runs to Local
+  (`throughline-prod-local`).
 - **Self-scoring runs** — a run that finishes is not a run that worked. Nobody
   watches the weekly run, and by the time anyone looks the report has already
   gone out, so each run scores itself and writes the scores to its own trace as
-  feedback. Two families: the five report-quality scorers above, and **run
+  feedback. Two families: the seven report-quality scorers above, and **run
   health** — whether a report was produced at all, whether sources were actually
   archived, how many searches or delegations failed, what the verifier flagged,
   and whether delivery landed. Because report quality reuses the same scorers as
   the golden set, a production regression and a CI regression are directly
   comparable. Scoring is best-effort: it never breaks a run.
+- **Cost by stage** — each run's model cost is split from its trace across
+  citation checking, editing, research, and final review, and charted week by
+  week on the dashboard, so a change in cost points at the stage that caused it.
+- **Reader ratings** — the automatic scores say whether a report is sound, not
+  whether it was useful. Readers rate it in two places, and both land on the
+  run's trace as `reader_rating` (1 useful, 0 not) beside the automatic scores. On
+  the dashboard, each week has rating and note links the run mints on its own
+  trace. In Slack, a 👍 or 👎 on the weekly post, any reply in its thread, or a
+  mid-week note rates that post's run, found through the timestamp saved when it
+  was posted; removing the reaction removes the rating. One rating per reader per
+  run, keyed on a short hash of the reader's Slack id, not the id itself. The
+  dashboard links went unused for eighteen weeks, which is why reactions were
+  added. Ratings feed the run checks the editor reads (Loop 1) and measure the
+  standing goal.
 - **Alerting** — scores on a trace are passive. Three scheduled runs hit the
   search provider's plan usage limit, kept retrying (72, 63, and 39 failed
   searches), produced no report, and still finished "successfully". Now the first
@@ -312,9 +413,35 @@ job only records; the offline gate above decides what merges.
 
 The rest of the suite covers the parts that only fail in production: search
 resilience, the verbatim source archive, the typed subagent contracts, Slack
-delivery, and the run-health signals. Everything runs offline in under a second.
+delivery, and the run-health signals. Everything runs offline in a few seconds.
 
 **Next in this loop:** reuse via **assistants** (so
 others can spin up their own Throughline — their topics, sources, models,
 cadence — against the same deployment without forking); and a forecasting /
 self-evaluating prediction loop. See the [Roadmap](roadmap.md).
+
+---
+
+## Persistent agent
+
+A weekly job runs when it is told to. A persistent agent works toward a goal over
+days, wakes up on its own, and gets better the longer it runs. Throughline is
+moving from the first toward the second, using the 12 concepts in
+[Building Persistent Agents](https://www.langchain.com/blog/building-persistent-agents).
+The pieces are described above where they belong:
+
+- **Goal:** [the standing goal](#the-standing-goal), measured by reader ratings
+- **Memory and its upkeep:** [cross-week memory](#cross-week-memory-the-agents-context),
+  the Saturday tidy, and run checks
+- **Triggers:** the weekly cron, the weekday scan and heartbeat, and asks from Slack
+  ([Loop 3](#loop-3--the-event-loop))
+- **Human feedback:** reviewed reader notes and reader ratings
+- **Durable runs, traces, and evals:** LangGraph Platform, LangSmith tracing, the
+  golden set in CI, and self-scoring runs ([Loop 4](#loop-4--the-improvement-loop))
+- **Limits and the kill switch:** the call budget, the cost alert, the Gateway
+  spend cap, and the pause flag
+- **Identity:** the Agent Registry entry and its environments
+
+One rule holds for all of them: none may make the Monday run longer. The
+[roadmap](roadmap.md#persistent-agent) tracks which concepts are done and which
+are open.
