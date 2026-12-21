@@ -13,6 +13,20 @@ results.
 Every report, and how each run went, is on the
 [dashboard](https://joel-langchain.github.io/throughline/).
 
+## A week of Throughline
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/week-dark.svg">
+  <img alt="Throughline's week: the Monday report, a trend check, a scan and heartbeat each weekday, and a Saturday memory tidy, linked by shared memory that each run reads and writes" src="docs/week-light.svg">
+</picture>
+
+No job calls another. Each one leaves something in shared memory (saved news,
+the coverage ledger, the watch list, site ratings) that a later job reads, so
+the week builds up to the next Monday report. Times are UTC.
+[How it works](https://joel-langchain.github.io/throughline/how.html) on the
+dashboard plays through the week step by step and shows what each part did in a
+real week.
+
 ## Built as four loops
 
 Throughline is built as **four nested loops of agent engineering**, each one
@@ -41,6 +55,7 @@ maps this to the 12 concepts of persistent agents.
 | Page | What it covers |
 | --- | --- |
 | [How it works](docs/design.md) | the four loops, memory, verification, scoring, and alerts |
+| [How it works, step by step](https://joel-langchain.github.io/throughline/how.html) | the week and the Monday report as diagrams you can play through, with a real week's data |
 | [Deploying](docs/deploy.md) | LangSmith Deployments, Slack, the dashboard, the spend cap, the kill switch, Managed Agents, and self-hosting |
 | [Roadmap](docs/roadmap.md) | every item done and open, as the record of progress |
 
