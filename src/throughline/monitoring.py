@@ -448,17 +448,37 @@ def alert_text(signals: list[Signal], today: date | None = None) -> str | None:
 # --- attaching them to the trace -------------------------------------------
 
 
-def _current_run_id() -> str | None:
-    """The trace's root run id, or None when the run is not being traced."""
+def _current_tree():
+    """The current run tree, or None when the run is not being traced."""
     try:
         from langsmith.run_helpers import get_current_run_tree
 
-        tree = get_current_run_tree()
+        return get_current_run_tree()
     except Exception:  # noqa: BLE001 - tracing is optional, never fatal
         return None
+
+
+def _current_run_id() -> str | None:
+    """The trace's root run id, or None when the run is not being traced."""
+    tree = _current_tree()
     if tree is None:
         return None
     return str(getattr(tree, "trace_id", None) or getattr(tree, "id", "")) or None
+
+
+def _trace_project(client, tree) -> dict:
+    """The trace's project, as feedback must name it.
+
+    Run-level feedback now requires `session_id`, the id of the project that owns
+    the run (docs.langchain.com/langsmith/smithdb-sdk-migration-feedback). It is
+    the tree's project id when set, else the id of the project it is traced to.
+    """
+    if getattr(tree, "session_id", None):
+        return {"session_id": tree.session_id}
+    from langsmith import utils
+
+    name = getattr(tree, "session_name", None) or utils.get_tracer_project()
+    return {"session_id": client.read_project(project_name=name).id}
 
 
 def record(
@@ -487,6 +507,7 @@ def record(
     summary = ", ".join(f"{s['key']}={s['score']:g}" for s in signals)
     print(f"[monitoring] {summary}", flush=True)
 
+    tree = _current_tree()
     run_id = _current_run_id()
     if run_id is None:
         return signals
@@ -494,12 +515,15 @@ def record(
         from langsmith import Client
 
         client = Client()
+        project = _trace_project(client, tree)
         for signal in signals:
             client.create_feedback(
                 run_id=run_id,
+                trace_id=run_id,
                 key=signal["key"],
                 score=signal["score"],
                 comment=signal["comment"],
+                **project,
             )
     except Exception as exc:  # noqa: BLE001 - a trace write must not fail the run
         logger.warning("could not attach feedback: %s", exc)

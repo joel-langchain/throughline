@@ -269,6 +269,42 @@ def test_recording_returns_the_signals_it_computed() -> None:
     assert {s["key"] for s in record(state, REPORT, delivered=True)} >= {"report_produced"}
 
 
+def test_feedback_names_the_trace_project(monkeypatch) -> None:
+    # Run-level feedback without session_id is deprecated: every score must carry it.
+    import types
+
+    import langsmith
+
+    from throughline import monitoring
+
+    calls: list[dict] = []
+
+    class FakeClient:
+        def read_project(self, project_name):
+            assert project_name == "throughline-prod-production"
+            return types.SimpleNamespace(id="proj-1")
+
+        def create_feedback(self, **kwargs):
+            calls.append(kwargs)
+
+    tree = types.SimpleNamespace(
+        trace_id="trace-1", id="run-9", session_id=None,
+        session_name="throughline-prod-production",
+    )
+    monkeypatch.setattr(monitoring, "_current_tree", lambda: tree)
+    monkeypatch.setattr(langsmith, "Client", FakeClient)
+    state = {"files": _files(), "messages": []}
+    signals = record(state, REPORT, delivered=True)
+    assert len(calls) == len(signals) > 0
+    assert {c["session_id"] for c in calls} == {"proj-1"}
+    assert {c["run_id"] for c in calls} == {"trace-1"}
+
+    tree.session_id = "proj-known"
+    calls.clear()
+    record(state, REPORT, delivered=True)
+    assert {c["session_id"] for c in calls} == {"proj-known"}
+
+
 # --- corroboration, per claim -------------------------------------------------
 
 
