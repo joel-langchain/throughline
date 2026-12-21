@@ -168,7 +168,7 @@ def _store(stories=None) -> InMemoryStore:
 @pytest.fixture
 def sent(monkeypatch):
     out = {"slack": [], "site": []}
-    monkeypatch.setattr(weekday_scan.delivery, "deliver_alert", lambda t: out["slack"].append(t) or True)
+    monkeypatch.setattr(weekday_scan.delivery, "deliver_alert", lambda t, posted=None: out["slack"].append(t) or True)
     monkeypatch.setattr(weekday_scan.publish, "publish_watching", lambda p: out["site"].append(p) or "published")
     return out
 

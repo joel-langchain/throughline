@@ -467,6 +467,15 @@ the thread. Set it up in this order, so Slack's check of the address passes:
    `https://<your-deployment>.us.langgraph.app/slack/events`, and subscribe to the
    bot event `app_mention`.
 
+**Rate posts with a reaction** (same app and route). A 👍 on the weekly post (its
+summary or any reply in its thread) or on a mid-week note writes `reader_rating`
+1 on that run's trace, and a 👎 writes 0. Changing the reaction changes the
+rating, and removing it removes the rating. Each reader has one rating per run.
+Throughline saves the Slack timestamp of every message it posts with the run's
+trace (Store namespace `("throughline", "slack_posts")`), so alerts and older
+posts are not rated. To turn it on, add the bot scope `reactions:read`, subscribe
+to the bot events `reaction_added` and `reaction_removed`, and reinstall the app.
+
 **Schedule the weekly run** (once the deployment is live):
 
 ```bash
@@ -787,7 +796,9 @@ _Next:_
 
 - [ ] 01 Goal. Give it a standing goal in place of a weekly task, keeping a reader
   current on the storylines that matter. The weekly report becomes one output of
-  that goal, and reader ratings measure it
+  that goal, and reader ratings measure it. Ratings come from 👍 and 👎 reactions
+  on the Slack posts, since the dashboard links went unused for eighteen weeks.
+  The goal itself, and an Engine goal on those ratings, are still to do
 - [ ] 10 Identity, part 2. Move the Slack and GitHub tokens out of environment
   variables into LangSmith, where they are added to requests on the way out (Tool
   Gateway). Waiting on Tool Gateway: it proxies MCP servers only, so this would

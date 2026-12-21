@@ -17,6 +17,9 @@ the answer comes back as a reply in the same thread.
   sources. It sees the coverage ledger's storylines and latest weeks, so it can say
   when Throughline last covered the story. It stops after ``MAX_CALLS`` model
   calls and answers with what it has.
+* **Ratings.** The same route takes 👍 and 👎 reactions on Throughline's own
+  posts and writes them as reader ratings on the post's run (ratings.py). That
+  needs no model call and no run.
 * **Limits.** At most ``MAX_ASKS_PER_DAY`` asks a day, only from the report's own
   channel, and none while the kill switch is on. An ask reads memory but writes
   nothing to it, to the report, or to the dashboard.
@@ -38,7 +41,7 @@ from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
 from langgraph.store.base import BaseStore
 
-from throughline import control, delivery, dream, tools
+from throughline import control, delivery, dream, ratings, tools
 
 NAMESPACE = ("throughline", "asks")
 MAX_ASKS_PER_DAY = 5
@@ -125,7 +128,13 @@ async def slack_events(request):
         return JSONResponse({"challenge": payload.get("challenge", "")})
     if request.headers.get("x-slack-retry-num"):
         return Response(status_code=200)
-    ask = ask_from_event(payload, os.environ.get("SLACK_CHANNEL_ID", "").strip())
+    channel = os.environ.get("SLACK_CHANNEL_ID", "").strip()
+    rating = ratings.rating_from_event(payload, channel)
+    if rating:
+        from starlette.background import BackgroundTask
+
+        return Response(status_code=200, background=BackgroundTask(ratings.handle, rating))
+    ask = ask_from_event(payload, channel)
     if ask:
         try:
             await asyncio.wait_for(_start_run(ask), timeout=2.5)

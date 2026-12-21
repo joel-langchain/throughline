@@ -50,7 +50,7 @@ from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.types import Command
 
-from throughline import budget, control, logic_check, site_ratings
+from throughline import budget, control, logic_check, ratings, site_ratings
 from throughline.citations import renumber as renumber_citations
 from throughline.config import (
     MAX_TOPICS,
@@ -1050,7 +1050,9 @@ def renumber_citations_middleware(state, runtime) -> dict | None:
     files = state.get("files")
     update = renumber_report_in_files(files)
     final_body = update["files"][REPORT_PATH]["content"] if update else _report_body(files)
-    delivered = deliver_report(final_body) if final_body else None
+    posted: list[str] = []
+    delivered = deliver_report(final_body, posted=posted) if final_body else None
+    ratings.remember(_store(runtime), posted, "weekly report")
     signals = record_run_signals(
         state,
         final_body or "",
