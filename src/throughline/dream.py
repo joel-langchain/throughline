@@ -12,6 +12,10 @@ week (Saturday, after the weekday scan) and tidies it:
    storylines, one line each, with the weeks it ran and its latest state. When a
    later line updates or contradicts an earlier one, only the later fact is kept.
    A storyline with no line for ``ENDED_AFTER_WEEKS`` weeks is marked ended.
+4. **Run checks.** A short section, rebuilt each time from the dashboard index,
+   the weeks' traces, and reader ratings, says what the checks and readers found
+   on the last reports (``run_checks``). No model call. If those cannot be read,
+   the section already there is kept.
 
 Before it writes, the old ledger is saved in the Store (the last ``BACKUPS_KEPT``
 are kept), and the new one is checked: every recent line must still be there,
@@ -25,6 +29,7 @@ nothing, and never touches the report, the dashboard, or the watch list.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -34,7 +39,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.store.base import BaseStore
 from pydantic import BaseModel, Field
 
-from throughline import control
+from throughline import control, run_checks, trends
 
 NAMESPACE = ("throughline", "memories")
 KEY = "/coverage.md"
@@ -74,6 +79,7 @@ class Ledger:
     storylines: list[dict] = field(default_factory=list)
     weeks: dict[date, list[str]] = field(default_factory=dict)
     other: list[str] = field(default_factory=list)
+    run_checks: list[str] = field(default_factory=list)
 
 
 def ledger_text(value: object) -> str:
@@ -104,6 +110,9 @@ def parse(text: str) -> Ledger:
                 current = ledger.weeks.setdefault(date.fromisoformat(week.group(1)), [])
             elif line.startswith(STORYLINES_HEADING):
                 section, current = "storylines", None
+            elif line.startswith(run_checks.HEADING):
+                section, current = "run_checks", None
+                ledger.run_checks = [line]
             else:
                 section, current = "other", None
                 ledger.other.append(line)
@@ -123,6 +132,8 @@ def parse(text: str) -> Ledger:
                         "state": match["state"],
                     }
                 )
+        elif section == "run_checks" and line:
+            ledger.run_checks.append(line)
         elif section == "other" and line:
             ledger.other.append(line)
     return ledger
@@ -146,6 +157,8 @@ def render(ledger: Ledger) -> str:
                 + [storyline_line(s) for s in ledger.storylines]
             )
         )
+    if ledger.run_checks:
+        parts.append("\n".join(ledger.run_checks))
     for day in sorted(ledger.weeks):
         parts.append("\n".join([f"## Week of {day.isoformat()}", *ledger.weeks[day]]))
     if ledger.other:
@@ -341,9 +354,14 @@ async def _fold(items: list[Item], ledger: Ledger, recent: list[date]) -> list[d
     raise AssertionError("unreachable")
 
 
-async def atidy(text: str) -> tuple[str, str]:
-    """The tidied ledger and a one-line summary. Raises if it cannot be checked."""
+async def atidy(text: str, checks: list[str] | None = None) -> tuple[str, str]:
+    """The tidied ledger and a one-line summary. Raises if it cannot be checked.
+
+    ``checks`` replaces the Run checks section; None keeps the one there.
+    """
     ledger = parse(text)
+    if checks is not None:
+        ledger.run_checks = checks
     days = sorted(ledger.weeks)
     if not days:
         return text, "no weeks in the ledger"
@@ -379,6 +397,15 @@ async def _backup(store: BaseStore, value: dict, now: datetime) -> None:
         await store.adelete(BACKUP_NAMESPACE, item.key)
 
 
+def _read_checks() -> list[str] | None:
+    """The Run checks section from the dashboard and LangSmith, or None. Never raises."""
+    try:
+        return run_checks.read_section(trends.read_index())
+    except Exception as exc:  # noqa: BLE001 - the tidy goes ahead without it
+        _log(f"run checks not read: {type(exc).__name__}")
+        return None
+
+
 async def dream(state: DreamState, *, store: BaseStore) -> DreamState:
     if await control.ais_paused(store):
         _log("paused, ledger unchanged")
@@ -388,8 +415,9 @@ async def dream(state: DreamState, *, store: BaseStore) -> DreamState:
         _log("no ledger yet")
         return {"dream": "no ledger yet"}
     text = ledger_text(item.value)
+    checks = await asyncio.to_thread(_read_checks)
     try:
-        new, summary = await atidy(text)
+        new, summary = await atidy(text, checks)
     except Exception as exc:  # noqa: BLE001 - a failed tidy keeps the old ledger
         _log(f"tidy failed, ledger unchanged: {exc.__class__.__name__}: {exc}")
         return {"dream": f"failed: {exc.__class__.__name__}; ledger unchanged"}

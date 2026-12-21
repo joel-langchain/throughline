@@ -737,6 +737,13 @@ _Already in place:_
   folds weeks older than six into one line per storyline, keeps the later fact
   where lines disagree, and marks storylines that have ended. Every older line
   must land in exactly one storyline, and the old ledger is backed up first
+- [x] 02 Memory upkeep, part 2. The Saturday tidy also writes a short Run checks
+  section into memory: for the last four reports, what the logic check flagged by
+  kind, the claims the verifier could not support, subagents stopped by their call
+  budget, and reader ratings, plus any problem seen in two or more reports. It is
+  built in code from the dashboard index, the traces, and the ratings, with no
+  model call and no reader comments. The editor reads it first and avoids
+  repeating those problems
 - [x] 05 Heartbeat. The weekday scan checks the latest report's storylines, can
   set its own date to check back (such as after a vote or a launch), and posts a
   short mid-week note only when a storyline moves. The watch list and its notes
@@ -747,8 +754,6 @@ _Next:_
 - [ ] 01 Goal. Give it a standing goal in place of a weekly task, keeping a reader
   current on the storylines that matter. The weekly report becomes one output of
   that goal, and reader ratings measure it
-- [ ] 02 Memory upkeep, part 2. Let the tidy pass also read the week's traces and
-  reader ratings, so what failed or what readers flagged shapes what memory keeps
 - [ ] 04 Triggers. Ask it in Slack to look into a story, which starts a run on
   that question. This overlaps with Chat with the week
 - [ ] 10 Identity. Register it in the Agent Registry with an owner and separate
