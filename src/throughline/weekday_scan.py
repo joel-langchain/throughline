@@ -25,7 +25,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.store.base import BaseStore
 
-from throughline import control, delivery, publish, scan_days, tools, watchlist
+from throughline import control, delivery, publish, ratings, scan_days, tools, watchlist
 
 
 class ScanDayState(TypedDict, total=False):
@@ -133,7 +133,9 @@ async def heartbeat(state: ScanDayState, *, store: BaseStore) -> ScanDayState:
     wl["updated"] = updated
     await store.aput(watchlist.NAMESPACE, watchlist.KEY, wl)
     if changes:
-        await asyncio.to_thread(delivery.deliver_alert, watchlist.slack_text(changes))
+        posted: list[str] = []
+        await asyncio.to_thread(delivery.deliver_alert, watchlist.slack_text(changes), posted)
+        await ratings.aremember(store, posted, "mid-week note")
     await asyncio.to_thread(publish.publish_watching, watchlist.site_payload(wl, updated))
     print(f"[heartbeat] {len(changes)} storyline(s) moved", flush=True)
     return {"heartbeat": f"{len(changes)} moved"}

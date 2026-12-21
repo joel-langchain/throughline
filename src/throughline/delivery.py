@@ -179,8 +179,12 @@ def _message(channel: str, text: str, thread_ts: str | None = None) -> dict:
     return payload
 
 
-def _deliver_via_bot(token: str, channel: str, report_body: str) -> bool:
-    """Post the summary to the channel, then the full report into its thread."""
+def _deliver_via_bot(token: str, channel: str, report_body: str, posted: list[str] | None = None) -> bool:
+    """Post the summary to the channel, then the full report into its thread.
+
+    Each posted message's Slack timestamp is added to ``posted``, so the run can
+    save which messages are its own for reader ratings (ratings.py).
+    """
     try:
         parent = _post_message(token, _message(channel, _to_slack(summarize_report(report_body))))
     except Exception as exc:
@@ -191,13 +195,15 @@ def _deliver_via_bot(token: str, channel: str, report_body: str) -> bool:
         return False
 
     thread_ts = parent.get("ts")
+    if posted is not None and thread_ts:
+        posted.append(thread_ts)
     if not thread_ts:
         # The summary is in the channel, so the week is not lost; only the body is.
         _log("partial: summary posted but Slack returned no ts, so the report has no thread")
         return True
 
     chunks = _split_for_thread(_to_slack(report_body))
-    posted = 0
+    sent = 0
     for index, chunk in enumerate(chunks, start=1):
         text = chunk if len(chunks) == 1 else f"{chunk}\n\n_(part {index} of {len(chunks)})_"
         try:
@@ -211,11 +217,13 @@ def _deliver_via_bot(token: str, channel: str, report_body: str) -> bool:
                 f"({reply.get('error', 'unknown')})"
             )
             break
-        posted += 1
+        sent += 1
+        if posted is not None and reply.get("ts"):
+            posted.append(reply["ts"])
 
-    shared = _post_teaser(token, channel, thread_ts, report_body) if posted == len(chunks) else False
+    shared = _post_teaser(token, channel, thread_ts, report_body) if sent == len(chunks) else False
     _log(
-        f"posted to Slack: summary + {posted}/{len(chunks)} thread part(s)"
+        f"posted to Slack: summary + {sent}/{len(chunks)} thread part(s)"
         + (" + teaser" if shared else "")
     )
     return True
@@ -272,7 +280,7 @@ def _deliver_via_webhook(url: str, report_body: str) -> bool:
         return False
 
 
-def _alert_via_bot(token: str, channel: str, text: str) -> bool:
+def _alert_via_bot(token: str, channel: str, text: str, posted: list[str] | None = None) -> bool:
     """Post a run alert as one channel message. It is short, so it needs no thread."""
     try:
         reply = _post_message(token, _message(channel, text))
@@ -282,36 +290,39 @@ def _alert_via_bot(token: str, channel: str, text: str) -> bool:
     if not reply.get("ok"):
         _log(f"alert failed: Slack refused the alert ({reply.get('error', 'unknown')})")
         return False
+    if posted is not None and reply.get("ts"):
+        posted.append(reply["ts"])
     _log("alert posted to Slack")
     return True
 
 
-def deliver_report(report_body: str) -> bool:
+def deliver_report(report_body: str, posted: list[str] | None = None) -> bool:
     """Post the report to Slack if configured. Returns True if a post was sent.
 
     Prefers the bot-token transport (summary + threaded report) and falls back to
     the webhook. Best-effort: returns False (never raises) when unconfigured or on
     any error, so delivery can never break the run or drop the report from agent
     state. The outcome is logged, without secrets, so failures are diagnosable
-    from the trace.
+    from the trace. With ``posted``, the Slack timestamps of the posted messages
+    are added to it (bot transport only).
     """
     if not report_body:
         _log("skipped: no report body to send")
         return False
-    return _send(report_body, _deliver_via_bot)
+    return _send(report_body, _deliver_via_bot, posted)
 
 
-def deliver_alert(text: str) -> bool:
+def deliver_alert(text: str, posted: list[str] | None = None) -> bool:
     """Post a run alert to the same Slack destination as the report.
 
     Same transports, same configuration, and the same promise: never raises.
     """
     if not text:
         return False
-    return _send(text, _alert_via_bot)
+    return _send(text, _alert_via_bot, posted)
 
 
-def _send(text: str, via_bot) -> bool:
+def _send(text: str, via_bot, posted: list[str] | None = None) -> bool:
     """Route `text` to whichever Slack transport is configured."""
     token = os.environ.get("SLACK_BOT_TOKEN", "").strip()
     channel = os.environ.get("SLACK_CHANNEL_ID", "").strip()
@@ -324,7 +335,7 @@ def _send(text: str, via_bot) -> bool:
                 "(expected it to start with xoxb- or xoxp-)"
             )
             return False
-        return via_bot(token, channel, text)
+        return via_bot(token, channel, text, posted)
 
     if token and not channel:
         _log("skipped: SLACK_BOT_TOKEN is set but SLACK_CHANNEL_ID is not")
