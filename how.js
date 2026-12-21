@@ -442,6 +442,8 @@
 
     const [index, watching] = await Promise.all([load("data/index.json"), load("data/watching.json")]);
     data.watching = watching;
+    // the same rule as the main page: Watching shows only when there is a list
+    if ((watching?.items || []).some((i) => i && i.storyline)) document.getElementById("watching-nav").hidden = false;
     // weekly reports only: Monday runs (reruns on other days are left out)
     data.runs = (index?.runs || []).filter((r) => r.date && day(r.date).getUTCDay() === 1);
     for (const r of index?.runs || []) data.byDate.set(r.date, r);
