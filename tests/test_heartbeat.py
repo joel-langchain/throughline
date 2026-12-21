@@ -290,3 +290,47 @@ def test_a_change_without_a_matching_name_is_dropped() -> None:
     result = HeartbeatCheck(checks=[StorylineCheck(id="x", changed=True, note="A bill.", source=1, shared_name="AI")])
     assert watchlist.apply(wl, result, stories, TUE) == []
     assert wl["items"][0]["notes"] == []
+
+
+ANTHROPIC = {
+    "id": "anthropic-43k-agent-internal-workforce",
+    "storyline": "Anthropic 43K-Agent Internal Workforce",
+    "summary": "Anthropic's Dec 15 report: 43,000 internal agents vs 5,300 employees (8:1); "
+    "99% of channel messages involve agents (up from 97% human in March); agent-to-agent "
+    "traffic 88% (up from 3%).",
+}
+
+
+def _one(item: dict) -> dict:
+    return {"week": "2026-12-18", "items": [dict(item, status="watching", added="2026-12-19", check_after=None, notes=[])]}
+
+
+def test_a_re_report_of_the_storylines_own_figures_is_not_a_move() -> None:
+    # The false move posted on 19 Dec 2026, as the check returned it.
+    wl = _one(ANTHROPIC)
+    stories = [{"url": "https://futurism.com/x", "title": "Anthropic Has Deployed a Huge Number of AI Agents", "snippet": "Anthropic now runs 43,000 agents."}]
+    note = "Anthropic's internal deployment of 43,000 AI agents confirmed with an 8:1 ratio to human workers."
+    result = HeartbeatCheck(checks=[StorylineCheck(id=ANTHROPIC["id"], changed=True, note=note, source=1, shared_name="Anthropic")])
+    assert watchlist.apply(wl, result, stories, TUE) == []
+    assert wl["items"][0]["notes"] == []
+
+
+def test_a_new_figure_is_still_a_move() -> None:
+    wl = _one(ANTHROPIC)
+    stories = [{"url": "https://news.example/1", "title": "Anthropic cuts its agent fleet", "snippet": "Anthropic now runs 12,000 agents."}]
+    note = "Anthropic cut its internal agents from 43,000 to 12,000."
+    result = HeartbeatCheck(checks=[StorylineCheck(id=ANTHROPIC["id"], changed=True, note=note, source=1, shared_name="Anthropic")])
+    assert len(watchlist.apply(wl, result, stories, TUE)) == 1
+
+
+def test_figures_in_names_and_earlier_notes() -> None:
+    item = _commerce_item()
+    # SB 27 is part of the name, so a figure-free development is left to the check.
+    assert not watchlist.restates_known_figures("The Senate passed SB 27.", "SB 27", item)
+    assert not watchlist.restates_known_figures("Commerce issued the rule.", "Commerce", item)
+    # A figure already noted earlier in the week is not new either.
+    noted = dict(item, notes=[{"text": "Commerce set a 30% limit."}])
+    assert watchlist.restates_known_figures("Commerce confirmed the 30% limit.", "Commerce", noted)
+    assert not watchlist.restates_known_figures("Commerce raised the limit to 40%.", "Commerce", noted)
+    # The storyline's own title figures (43K) are names, not news.
+    assert watchlist.restates_known_figures("Anthropic still runs 43,000 agents.", "Anthropic", ANTHROPIC)
