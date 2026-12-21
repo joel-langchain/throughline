@@ -456,6 +456,17 @@ set, but it posts the whole report as one message and cannot thread:
 SLACK_WEBHOOK_URL=https://hooks.slack.com/services/XXX/YYY/ZZZ
 ```
 
+**Take questions in Slack** (optional, needs the bot token above). Anyone in the
+channel can mention the bot with a question and get a short sourced answer in
+the thread. Set it up in this order, so Slack's check of the address passes:
+
+1. Add the app's **Signing Secret** (Basic Information) as the deployment secret
+   `SLACK_SIGNING_SECRET`. Without it the route refuses every request.
+2. Add the bot scope `app_mentions:read` and reinstall the app.
+3. Under **Event Subscriptions**, turn events on, set the Request URL to
+   `https://<your-deployment>.us.langgraph.app/slack/events`, and subscribe to the
+   bot event `app_mention`.
+
 **Schedule the weekly run** (once the deployment is live):
 
 ```bash
@@ -720,7 +731,12 @@ run longer.
 _Already in place:_
 
 - [x] 02 Memory. A coverage ledger across weeks, and site ratings kept in the Store
-- [x] 04 Triggers. The weekly cron
+- [x] 04 Triggers. The weekly cron, the weekday scan, and asks from Slack:
+  mention Throughline in its channel with a question and it searches recent news
+  and answers in the thread with numbered sources, saying when the report last
+  covered the story. A signed `/slack/events` route starts a short `ask` run (at
+  most 8 model calls, 5 asks a day, none while paused); it writes nothing to
+  memory or the dashboard
 - [x] 06 Durable runs. It runs on LangGraph Platform, which saves each step
 - [x] 07 Traces and 08 Evals. End-to-end tracing, the golden set in CI, and every
   production run scored onto its trace
@@ -754,8 +770,6 @@ _Next:_
 - [ ] 01 Goal. Give it a standing goal in place of a weekly task, keeping a reader
   current on the storylines that matter. The weekly report becomes one output of
   that goal, and reader ratings measure it
-- [ ] 04 Triggers. Ask it in Slack to look into a story, which starts a run on
-  that question. This overlaps with Chat with the week
 - [ ] 10 Identity. Register it in the Agent Registry with an owner and separate
   environments. Move the Slack and GitHub tokens out of environment variables
   into LangSmith, where they are added to requests on the way out (Tool Gateway)

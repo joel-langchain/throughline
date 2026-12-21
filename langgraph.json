@@ -4,7 +4,11 @@
     "throughline": "./src/throughline/agent.py:agent",
     "weekday_scan": "./src/throughline/weekday_scan.py:graph",
     "dream": "./src/throughline/dream.py:graph",
-    "trends": "./src/throughline/trends.py:graph"
+    "trends": "./src/throughline/trends.py:graph",
+    "ask": "./src/throughline/ask.py:graph"
+  },
+  "http": {
+    "app": "./src/throughline/ask.py:app"
   },
   "python_version": "3.12"
 }
