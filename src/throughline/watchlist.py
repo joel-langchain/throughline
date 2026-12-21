@@ -166,8 +166,9 @@ reversal, deal, or new figure about the companies, products, projects, bills, or
 events its summary names. A story on the same broad topic is not a change: a \
 different company's data centre is not news about a paused campus, and a different \
 bill is not news about the one named. Restating what the summary already says is not \
-a change either. On most days most storylines do not change, and saying so is the \
-right answer.
+a change either, and nor is a later article that reports the same facts or figures \
+again (a re-report, a recap, or a confirmation of what is already known). On most \
+days most storylines do not change, and saying so is the right answer.
 
 Rules:
 - Mark changed only when you can give the number of the story that reports the \
@@ -220,12 +221,40 @@ def names_match(name: str, item: dict, story: dict) -> bool:
     return bool(pattern.search(storyline) and pattern.search(story_text))
 
 
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def _figures(text: str) -> set[str]:
+    """The numbers in ``text``, with thousands separators dropped (43,000 -> 43000)."""
+    return {n.replace(",", "") for n in _NUMBER.findall(text or "")}
+
+
+def restates_known_figures(note: str, shared_name: str, item: dict) -> bool:
+    """True when every figure in the note is one the watch list already has.
+
+    A later article that repeats the storyline's own numbers is a re-report, not a
+    move (19 Dec 2026: a story confirming Anthropic's 43,000 agents at 8:1 was
+    posted as news on a storyline whose summary already said both). Numbers that
+    are part of a name (SB 27, the storyline's title) are left out, so "SB 27
+    passed" is still up to the check. A note with no figures is not judged here.
+    """
+    figures = _figures(note) - _figures(shared_name) - _figures(item.get("storyline", ""))
+    if not figures:
+        return False
+    known = _figures(item.get("summary", ""))
+    for earlier in item.get("notes", []):
+        known |= _figures(earlier.get("text", ""))
+    return figures <= known
+
+
 def apply(watchlist: dict, result: HeartbeatCheck, stories: list[dict], today: date) -> list[dict]:
     """Apply a check to the list in place. Returns the changes worth a post.
 
     A change counts only with a note, the number of a real story, and a specific
     name found in both the storyline and that story, so every note links to one of
-    the day's search results and a story on the same broad topic does not count. Check-back dates outside the
+    the day's search results and a story on the same broad topic does not count. A
+    note whose figures are all already in the storyline's summary or earlier notes
+    is a re-report and does not count either. Check-back dates outside the
     next 30 days are ignored. A storyline checked on its check-back date has the
     date cleared unless the check sets a new one.
     """
@@ -248,6 +277,8 @@ def apply(watchlist: dict, result: HeartbeatCheck, stories: list[dict], today: d
             continue
         story = stories[source - 1]
         if not names_match(check.shared_name, item, story):
+            continue
+        if restates_known_figures(note, check.shared_name, item):
             continue
         entry = {
             "date": today.isoformat(),
