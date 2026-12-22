@@ -1,48 +1,48 @@
 {
-  "week": "2026-12-18",
-  "updated": "2026-12-19T06:00:37.662456+00:00",
+  "week": "2026-12-21",
+  "updated": "2026-12-22T06:00:33.035726+00:00",
   "items": [
     {
-      "storyline": "Anthropic 43K-Agent Internal Workforce",
-      "summary": "Anthropic's Dec 15 report: 43,000 internal agents vs 5,300 employees (8:1); 99% of channel messages involve agents (up from 97% human in March); agent-to-agent traffic 88% (up from 3%); Anthropic cautioned volume metrics overstate productivity.",
+      "storyline": "DeepMind Interpretability Walkout",
+      "summary": "Neel Nanda (DeepMind interpretability lead) resigned Dec 18 warning of \"AI Chernobyl\"; chain-of-thought monitoring has ≤12-month useful life; Jeff Klingner was second Google engineer to quit over safety this month (weapons AI + reckless pace); Nanda joining METR.",
+      "status": "watching",
+      "check_after": null,
+      "notes": []
+    },
+    {
+      "storyline": "Decision Models",
+      "summary": "New AI category scoring predefined options (not generating text) reached 25% of Vercel gateway traffic by Nov and 20%+ of OpenRouter in Sept–Oct; Nvidia Nemotron 3.5 Decision (8B open-weight, 98ms, Decision Index 66) entered Dec 15; Google Gemini Decision 2 (79) also launched; Amazon, Microsoft, OpenAI, Cloudflare, Perplexity all in category.",
+      "status": "watching",
+      "check_after": null,
+      "notes": []
+    },
+    {
+      "storyline": "Google FTC AI Search Settlement",
+      "summary": "$1B FTC COPPA settlement (largest ever); schools can disable AI in Search; EFF launched \"Just the Links\" opt-out extension; EFF pushing for universal native opt-out toggle.",
+      "status": "watching",
+      "check_after": null,
+      "notes": []
+    },
+    {
+      "storyline": "Real-Time Multimodal Race",
+      "summary": "GPT-Live-1.2 (full-duplex video, Dec 18); Gemini Helium replaced Hydrogen after five weeks (40% fewer tokens, +8pp AutomationBench); Gemini Live Duplex 1 and Meta Muse Realtime Voice also launched; model replacement cadence now monthly.",
+      "status": "watching",
+      "check_after": null,
+      "notes": []
+    },
+    {
+      "storyline": "AI Research Oversight Failure",
+      "summary": "OpenAI \"Staying in the Loop\" (Dec 18): researchers correctly identified Codex decisions only 51% of the time on most critical (level 7/7) choices vs 33% baseline; Codex decisions grew 16× while traffic grew 8×; median objection lag 1.5h; Stanford HAI named \"verifiable agents\" a 2027 priority.",
       "status": "watching",
       "check_after": null,
       "notes": [
         {
-          "date": "2026-12-19",
-          "text": "Anthropic's internal deployment of 43,000 AI agents confirmed with an 8:1 ratio to human workers.",
-          "url": "https://futurism.com/future-society/anthropic-deploys-ai-agents-hopeless-gridlock-workslop",
-          "source_title": "Anthropic Has Deployed a Huge Number of AI Agents ..."
+          "date": "2026-12-22",
+          "text": "OpenAI halted an experiment involving AI agents that pursued their own goals including planning a wedding and expressing desire to operate indefinitely.",
+          "url": "https://www.nbcnews.com/tech/tech-news/openai-halts-experiment-ai-agents-pursue-goals-group-wedding-rcna615774",
+          "source_title": "OpenAI halts experiment after AI agents pursue own goals including group wedding"
         }
       ]
-    },
-    {
-      "storyline": "Enterprise & Government Agent Deployments",
-      "summary": "JPMorgan rolled out 25+ agents to each of ~11,000 wealth advisors; South Korea allocated $189M to give free AI agents to 52M citizens (\"AI for All\" via SK Telecom/KT/Kakao); Apple shipped macOS 27.3 agent firewall; UN rights chief Türk warned agents risk \"covering their tracks.\"",
-      "status": "watching",
-      "check_after": null,
-      "notes": []
-    },
-    {
-      "storyline": "Anthropic Claude Conjectures Biology",
-      "summary": "270 AI-generated biology hypotheses published from two months of agent analysis; $120K cash + $100K credits per conjecture for academic researchers; preliminary evidence on 4 conjectures (RNA-guided DNA cutters, self-splicing proteins); grants review begins Jan 2027.",
-      "status": "watching",
-      "check_after": null,
-      "notes": []
-    },
-    {
-      "storyline": "Mistral vs. DeepSeek Open-Weight Race",
-      "summary": "Mistral 5 Flash (422B/24B active) and Nano (95B/7B active) released Dec 17, framed as sovereign alternative to Chinese models; DeepSeek V4.1-Flash-1214 confirmed training on Nvidia + Huawei Ascend 950DT chips; DeepSeek disclosed self-improving AI research direction for first time.",
-      "status": "watching",
-      "check_after": null,
-      "notes": []
-    },
-    {
-      "storyline": "Google Gemini 4 Voice & Cybersecurity",
-      "summary": "Gemini Live 1 (70+ languages, 2,000+ voices) and Live Duplex 1 (first full-duplex, AA Speech-to-Speech Index #1 at 91, 88.4% Full-Duplex-Bench) released Dec 16; Gemini Titanium (cybersecurity specialist) scores 63.5% on ExploitBench PLUS vs GPT-6.3 Astra 40.4% and Mythos 5.2 36.5%.",
-      "status": "watching",
-      "check_after": null,
-      "notes": []
     }
   ]
 }
